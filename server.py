@@ -42,7 +42,7 @@ if __name__=='__main__':
  parser.add_argument('--port', type=int, default=8765)
  parser.add_argument('--open', action='store_true', help='Open the dashboard in your browser')
  args = parser.parse_args()
- with ThreadingHTTPServer(('127.0.0.1', args.port), Handler) as server:
+ with ThreadingHTTPServer(('0.0.0.0', args.port), Handler) as server:
   url = f'http://127.0.0.1:{server.server_port}'
   print(f'QuantDesk: {url}', flush=True)
   if args.open:
