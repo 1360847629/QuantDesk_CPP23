@@ -1,0 +1,13 @@
+build/
+*.exe
+*.obj
+*.o
+*.dll
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.env.*
+*.log
+.vscode/

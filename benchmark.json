@@ -1,0 +1,12 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "rows": 1000000,
+  "file_bytes": 30680438,
+  "engine_seconds": 0.230544674,
+  "wall_seconds": 0.2390151949994106,
+  "engine_rows_per_second": 4337554.1176,
+  "chart_samples": 1955,
+  "retained_fills": 200,
+  "scope": "CSV parsing, simulation, metrics; synthetic single-instrument data; hot/cold cache not controlled; not live trading latency",
+  "process_tree_peak_rss_kib_linux": 21468
+}

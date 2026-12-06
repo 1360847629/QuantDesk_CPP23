@@ -1,0 +1,4 @@
+expiry,position,strike,premium,settle,upper,credit
+2026-01-16,call,100,4,108,,
+2026-02-20,put,100,4,101,,
+2026-03-20,spread,100,4,115,110,1
