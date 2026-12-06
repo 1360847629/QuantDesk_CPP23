@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 const $=id=>document.getElementById(id);
 let csv=null,result=null,view='equity',fileVersion=0;
 const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
@@ -13,7 +13,7 @@ $('run').onclick=async()=>{
  if(!Number.isInteger(args.fast)||!Number.isInteger(args.slow)||args.fast<1||args.slow<=args.fast||args.slow>100000||args.capital<=0||args.periods<=0||args.fee<0||args.fee>1000||args.slippage<0||args.slippage>1000){$('error').textContent='Use integer windows: 1 ≤ fast < slow ≤ 100,000; positive capital and frequency; costs 0–1,000 bps.';return;}
  const setup={...args,dataset:$('dataset').textContent};if(csv!==null)args.csv=csv;
  $('run').disabled=true;$('run').textContent='Analyzing…';$('status').textContent='C++ engine is processing observations';
- try{const response=await fetch('/api/backtest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});const data=await response.json();if(!response.ok)throw Error(data.error||'Analysis failed');result={...data,setup};render();$('status').textContent='Analysis complete · '+new Date().toLocaleTimeString();}catch(e){$('error').textContent=e.message;$('status').textContent='Analysis failed; previous results retained';}finally{$('run').disabled=false;$('run').textContent='Run backtest';}
+ try{const response=await (location.hostname.endsWith('github.io') ? wasmFetch : fetch)('/api/backtest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});const data=await response.json();if(!response.ok)throw Error(data.error||'Analysis failed');result={...data,setup};render();$('status').textContent='Analysis complete · '+new Date().toLocaleTimeString();}catch(e){$('error').textContent=e.message;$('status').textContent='Analysis failed; previous results retained';}finally{$('run').disabled=false;$('run').textContent='Run backtest';}
 };
 function render(){const r=result;
  document.querySelector('.engine').textContent = r.cpp_standard
@@ -41,3 +41,4 @@ $('asset').onchange = () => {
 };
 updateRule();
 window.addEventListener('resize',draw);$('run').click();
+
