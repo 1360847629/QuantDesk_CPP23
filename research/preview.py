@@ -22,6 +22,7 @@ def write_preview(records):
     html=html.replace("select('BTC')","select('Allocation')")
     html=html.replace("MARKET ANALYTICS","READ-ONLY PREVIEW")
     html=html[:html.index("<footer>")]+"<footer>Recorded analytics · Inspect each chart with the slider. Run the full application to change inputs.</footer>"+html[html.index("</footer>")+9:]
+    html=html.replace('<a href="./markets.html">Markets &amp; risk</a>','')
     target=Path("QuantDesk-preview.html").resolve()
     target.write_text(html)
     return target

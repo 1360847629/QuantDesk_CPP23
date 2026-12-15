@@ -15,6 +15,7 @@ from openpyxl import Workbook
 import lab_pb2_grpc as rpc
 import models as m
 import market
+import routes
 import qd
 
 from fastapi import Request as HttpRequest
@@ -26,6 +27,7 @@ from typing import Literal
 import backtest_service as engine
 
 app = FastAPI(title="QuantDesk Research", version="2.0")
+routes.register(app)
 app.mount("/terminal", StaticFiles(directory=engine.ROOT / "web", html=True), name="terminal")
 
 

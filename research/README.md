@@ -164,3 +164,57 @@ Apply both costs to entry and exit notional. This idealizes fills at candle
 boundaries, including signal latency, and assumes short availability with no
 funding, borrow or liquidation costs. Initial equity is USD 10,000. The ledger
 includes every replay day. Excel downloads recalculate using the latest feed.
+
+## Markets & risk
+
+Open /markets.html on port 8010. The public version runs on dated snapshots regenerated
+by the Pages workflow. The private API caches history for one hour, exchange snapshots
+for one minute and matching measurements for five minutes. Reopening a desk requests
+the latest available file. A missing source is flagged. Streamed rows show their own time.
+
+### Walk-forward evaluation
+Use the selector to compare AAPL, MSFT, SPY, QQQ and TLT against SPY. Yahoo Finance
+chart data are adjusted daily closes. Each symbol uses the intersection of its dates
+and SPY's. The first 200 observations are warmup. Each 504-session training segment
+starts flat with USD 100,000. Choose the highest terminal net wealth among 20, 60,
+120 and 200-session moving averages. Ties keep the shortest lookback. For each of
+the next 126 sessions (or remaining observations), compare yesterday's adjusted
+close to its trailing average, including yesterday. Target long above or cash
+otherwise, fill at today's close. Carry holdings and cash through retraining.
+
+The trading cap is 1% of previous close times previous volume. Fees are 2 bp,
+slippage 2 bp and impact 10 bp times the square root of order dollars divided by
+previous dollar volume. Buy size reserves maximum costs. Unfilled requests can recur.
+TCA is total modeled costs over traded dollars in bp. Fractional adjusted units
+approximate total returns. End positions are marked without forced liquidation.
+A closing fill is an assumption. Data incorporate later corporate-action adjustments.
+The small surviving universe is selected retrospectively. Walk-forward evaluation
+does not remove survivorship bias or guarantee replicable performance.
+
+### Risk
+Use 252 sessions per year, sample volatility, zero risk-free rate and daily
+simple returns. Sharpe divides mean return by volatility. Sortino uses RMS negative
+returns over all days. Information ratio uses active return over tracking error.
+All three scale by sqrt(252). Alpha is the annualized arithmetic regression
+intercept versus SPY. Beta is covariance over SPY variance. Calmar is CAGR
+over absolute maximum peak-to-trough drawdown. Undefined ratios show a dash.
+The equal-weight portfolio rebalances daily without costs. Crisis windows use
+the first and last common observations inside the specified historical dates.
+The 2007–09, February–March 2020 and 2022 windows were selected retrospectively.
+
+### Sources and execution
+FRED FEDFUNDS, CPIAUCSL, GDP and UNRATE are revised observations, not vintage signals.
+Deribit BTC options use published bid, ask, mark IV and open interest. Coinbase
+Exchange REST supplies recorded trades and depth. A browser WebSocket subscribes
+to matches or level2_batch on demand, replaces the book from the initial snapshot
+and sets absolute sizes on updates. Zero removes a level. A disconnect discards
+state on reconnect. The display draws up to 20 levels per side and 100 trades.
+No order-level queue or exchange feed latency is inferred from aggregated data.
+
+The pybind11 Matcher accepts limit(buy, increasing_id, price_ticks, lots). Crossing
+orders fill at resting prices in price-time priority. Each worker owns its own
+book. There are no cancels, margin, broker connections or order submissions.
+Benchmarks report two-thread throughput and insert-plus-cross latency from a
+synthetic workload on a shared host. Run python test_markets.py and node test_depth.js
+from research after building. For live verification use python verify_markets.py
+http://127.0.0.1:8010/ with Playwright and Chromium installed.

@@ -71,6 +71,7 @@ jobs:
             research/*.cpp
             research/*.proto
             research/*.html
+            research/*.js
             research/*.sh
             research/*.md
           retention-days: 7
@@ -112,4 +113,11 @@ jobs:
           python -m pip install websockets
           python check_sources.py
           bash build.sh
-          python markets.py /tmp/markets
+          node test_depth.js
+          python -m pip install playwright
+          python -m playwright install chromium
+          python -m uvicorn app:app --port 8081 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry-connrefused --retry 6 http://127.0.0.1:8081/markets.html >/dev/null
+          python verify_markets.py http://127.0.0.1:8081/
