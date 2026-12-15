@@ -29,7 +29,7 @@ app.mount("/terminal", StaticFiles(directory=engine.ROOT / "web", html=True), na
 
 
 class Calculation(BaseModel):
-    mode: Literal["Bonds","Options","Curve","Treasury","BTC","Risk","Pairs","Execution"]
+    mode: Literal["Bonds","Options","Curve","Treasury","BTC","Risk","Pairs","Execution","Allocation","POV"]
     values: list[str | float] = Field(default_factory=list, max_length=8)
 
 
@@ -126,6 +126,18 @@ def calculate(data):
         metrics,line = m.execution(vector(values[0]),vector(values[1]),number(values[2]))
         source = "Simulated · synthetic book"
         axis = "Input prices · equal intervals"
+    elif mode=="Allocation":
+        a,b,c,cap,shocks,confidence = values
+        metrics,line = m.allocation(vector(a),vector(b),vector(c),number(cap),
+                                    vector(shocks),number(confidence))
+        axis = "Portfolio index · initial value 100"
+        source = "Illustrative / user input · in-sample"
+    elif mode=="POV":
+        prices,volumes,size,rate,spread,impact,fee = values
+        metrics,line = m.participation(vector(prices),vector(volumes),
+                                       *map(number,[size,rate,spread,impact,fee]))
+        axis = "Cumulative order filled (%) · interval"
+        source = "Simulated buy · volume participation"
     elif mode=="Pairs":
         metrics,line = m.pairs(*map(vector,values))
         source = "Simulated · user inputs"

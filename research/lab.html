@@ -17,17 +17,39 @@ strong{display:block;font:21px monospace;margin-top:8px;overflow-wrap:anywhere}
 .top{justify-content:space-between}svg{width:100%;display:block}footer{margin-top:25px}
 a{color:#59e6c4}#status{color:#ffc67b}section>div{min-width:0}
 @media(max-width:740px){section{grid-template-columns:1fr}button{padding:8px}}
+
+body{background:#080f19;color:#e6edf8;font-size:14px}
+header{background:#0e1927;padding:16px 5%}header b{letter-spacing:-.6px}
+header small{font:11px monospace;letter-spacing:1px}
+main{padding-top:22px}nav{gap:5px;border-bottom:1px solid #263649}
+nav button{border:0;border-radius:0;background:none;color:#afbed1;padding:12px 11px}
+nav button.active{box-shadow:inset 0 -2px #59e6c4;color:#59e6c4;background:#10262b}
+h1{font-size:24px;letter-spacing:-.6px}#status{font:12px monospace;overflow-wrap:anywhere}
+article{padding:0;gap:1px;background:#263649;overflow:hidden;grid-template-columns:repeat(3,minmax(0,1fr))}
+article div{padding:15px;background:#101c2c;color:#afbed1;font-size:13px}
+strong{color:white;font-size:clamp(15px,1.55vw,23px);font-variant-numeric:tabular-nums}
+article div:first-child strong{color:#59e6c4}
+form{align-self:start}form:before{content:"MODEL INPUTS";display:block;font:11px monospace;color:#59e6c4;letter-spacing:2px;margin-bottom:16px}
+input:focus,button:focus-visible{outline:2px solid #59e6c4}
+#cursor{font:13px monospace;color:#e5eeff;display:block;margin:12px 0}
+#scrub{padding:0;accent-color:#59e6c4}
+#note{color:#afbed1;line-height:1.6;margin:18px 0}
+svg{touch-action:pan-y;cursor:crosshair}
+@media(max-width:780px){section{grid-template-columns:1fr}article{grid-template-columns:1fr 1fr}nav button{padding:9px}header{gap:8px}}
 </style>
-<header><b><span>Q</span> QuantDesk</b><a href="/terminal/">Backtest terminal</a><small>RESEARCH LAB &nbsp; / &nbsp; LOCAL ONLY</small></header>
+<header><b><span>Q</span> QuantDesk</b><a href="/terminal/">Backtest terminal</a><small>RESEARCH LAB &nbsp; / &nbsp; SIMULATION ONLY</small></header>
 <main><nav></nav><div class="top"><h1></h1><p id="status" role="status"></p></div>
 <section><form></form><div><article></article>
 <figure><figcaption></figcaption><svg viewBox="0 0 660 240" role="img" aria-label="Scenario series">
 <path d="M0 30H660M0 120H660M0 210H660" stroke="#30425a"/>
-<polyline stroke="#59e6c4" stroke-width="2" fill="none"/></svg><small id="range"></small></figure>
+<polyline stroke="#59e6c4" stroke-width="2" fill="none"/><line id="hair" y1="12" y2="228" stroke="#889eb7" stroke-dasharray="4 4"/><circle id="point" r="5" fill="#59e6c4" stroke="#101c2c" stroke-width="2"/></svg>
+<output id="cursor"></output><input type="range" id="scrub" aria-label="Inspect chart observation" min="0" value="0"><small id="range"></small></figure><p id="note"></p>
 </div></section><footer>Research only · No broker connection · <a href="/docs">REST API</a> · Excel recalculates with current inputs.</footer></main>
 <script>
 const $=s=>document.querySelector(s)
 const models={
+ Allocation:['Portfolio allocation','A · returns %|B · returns %|C · returns %|Max per asset %|Shock A, B, C %|Confidence %','1,-2,1,3,-1,2,1,-1,2,1;-1,1,2,-1,1,0,2,1,-1,0;0.2,0.3,-0.2,0.5,0.1,-0.4,0.2,0.1,0.3,-0.2;55;-12,-6,2;95'],
+ POV:['Volume participation','Mid prices|Interval volumes|Buy quantity|Participation %|Full spread bp|Impact coefficient bp|Fees bp','100,100.03,99.98,100.04,100.08,100.02;500,800,400,1000,600,900;500;10;2;8;1'],
  BTC:['BTC-USD snapshot','',''],
  Bonds:['Fixed income','Coupon %|Yield %|Years','5;5;10'],
  Curve:['Par to zero curve','Par % · 1,2,3,5,7,10,20,30Y','4,4.1,4.2,4.3,4.35,4.4,4.6,4.7'],
@@ -37,9 +59,40 @@ const models={
  Execution:['Execution analysis','Prices|Volumes|Buy size · demo book','100,100.02,100.05,100.01,99.97;10,20,40,10,30;650'],
  Pairs:['Pairs simulation','Prices A|Prices B','100,101,100,99,100,104,102,100,98;99,99,99,99,99,99,99,99,99']
 }
+const notes={
+ Allocation:'Long-only minimum variance on a 1% weight grid. The index rebalances each period using in-sample weights. Tail estimates from the short example are illustrative.',
+ POV:'Buy orders fill up to the participation limit each interval. Shortfall includes fees, spread, square-root impact and the last mark on unfilled units.',
+ Bonds:'Semiannual coupons · face value 100 · one basis point sensitivity bumps.',
+ Options:'European exercise · no dividends · 50,000 simulated terminal prices. Premium determines implied volatility.',
+ Risk:'Two assets · long-only allocation · historical tail loss and one joint stress.',
+ Pairs:'Five observations per lookback. Gross simulation excludes fees and borrow costs.',
+ Execution:'The synthetic book and maker simulation are separate from the TWAP and VWAP benchmarks.',
+ Curve:'Linear par interpolation · semiannual cash flows · continuously compounded zero yields.',
+ Treasury:'Latest complete observation in the selected year. The plotted zero yields are model estimates.',
+ BTC:'Single exchange snapshot. Check the last trade timestamp before interpreting the spread.'
+}
+function inspect(line,lo,hi){
+ const slider=$('#scrub'),svg=$('svg')
+ slider.max=line.length-1
+ const show=i=>{
+  slider.value=i
+  const x=660*i/(line.length-1),y=hi===lo?120:210-180*(line[i]-lo)/(hi-lo)
+  $('#hair').setAttribute('x1',x);$('#hair').setAttribute('x2',x)
+  $('#point').setAttribute('cx',x);$('#point').setAttribute('cy',y)
+  const tag=mode==='Bonds'?(i*10-200)+' bp':mode==='Curve'||mode==='Treasury'?(i+1)/2+'Y':mode==='Options'?(50+i)+'% spot':mode==='BTC'?['Bid','Last','Ask'][i]:'Index '+i
+  $('#cursor').textContent=tag+'   /   '+line[i].toFixed(5)
+ }
+ slider.oninput=()=>show(+slider.value)
+ svg.onpointermove=e=>{
+  const rect=svg.getBoundingClientRect()
+  show(Math.max(0,Math.min(line.length-1,Math.round((e.clientX-rect.left)/rect.width*(line.length-1)))))
+ }
+ show(['Options','Bonds'].includes(mode)?Math.floor(line.length/2):line.length-1)
+}
 let mode,version=0
 function select(name){
  mode=name
+ $('#note').textContent=notes[name]
  const [title,fields,seed]=models[name]
  $('h1').textContent=title
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.textContent===name))
@@ -54,7 +107,7 @@ async function request(exporting){
  if(!exporting){$('article').replaceChildren();$('figure').hidden=true}
  try{
  const res=await fetch(exporting?'/excel':'/calculate',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({mode,values:Array.from(document.querySelectorAll('input'),i=>i.value)})})
+ body:JSON.stringify({mode,values:Array.from(document.querySelectorAll('form input'),i=>i.value)})})
  if(!res.ok){const d=(await res.json()).detail;throw Error(Array.isArray(d)?d.map(x=>x.msg).join(', '):d)}
  if(id!==version)return
  if(exporting){
@@ -72,6 +125,7 @@ async function request(exporting){
  }
  const lo=Math.min(...line),hi=Math.max(...line)
  $('figure').hidden=false
+ inspect(line,lo,hi)
  $('figcaption').textContent=axis
  $('polyline').setAttribute('points',line.map((x,i)=>[660*i/(line.length-1),hi===lo?120:210-180*(x-lo)/(hi-lo)].join(',')).join(' '))
  $('#range').textContent='MIN '+lo.toFixed(5)+'   /   MAX '+hi.toFixed(5)+'   /   N '+line.length

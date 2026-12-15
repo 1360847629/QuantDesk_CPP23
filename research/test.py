@@ -40,6 +40,13 @@ with patch("app.urlopen",return_value=io.BytesIO(b'{"bid":"99","ask":"101","pric
 csv_data=b"Date,1 Yr,2 Yr,3 Yr,5 Yr,7 Yr,10 Yr,20 Yr,30 Yr\\n01/03/2024,4,4,4,4,4,4,4,4\\n"
 with patch("models.urlopen",return_value=io.BytesIO(csv_data.replace(b"\\n",b"\n"))):
     assert "01/03/2024" in app.calculate({"mode":"Treasury","values":["2024"]})["source"]
+flat=[0,0,0,0]
+weights,path=m.allocation([1,-1,1,-1],[1,1,-1,-1],flat,50,[-10,-10,0],95)
+assert [weights["Weight "+k+" %"] for k in "ABC"]==[25,25,50]
+assert weights["Scenario PnL %"]==-5 and path[0]==100
+costs,progress=m.participation([100,102],[100,0],20,10,0,0,0)
+assert progress==[0,50,50] and costs["Opportunity cost"]==20
+assert abs(costs["Shortfall bp"]-100)<1e-8
 client=TestClient(app.app)
 payload={"mode":"Bonds","values":["5","5","10"]}
 assert client.get("/api/health").status_code==200
@@ -76,10 +83,20 @@ try:
         page.wait_for_function("document.getElementById('status').textContent.includes('Analysis complete')")
         page.get_by_role("link",name="Analytics lab").click()
         page.wait_for_selector("strong")
-        for mode in ["Options","Curve","Pairs","Risk","Execution","Bonds"]:
+        records={}
+        for mode in ["Allocation","POV","Options","Curve","Pairs","Risk","Execution","Bonds"]:
             page.get_by_role("button",name=mode,exact=True).click()
             page.wait_for_selector("strong")
             assert page.locator("polyline").get_attribute("points")
+            page.locator("#scrub").press("Home")
+            assert page.locator("#scrub").input_value()=="0"
+            values=page.locator("form input").evaluate_all("nodes=>nodes.map(n=>n.value)")
+            records[mode]=app.calculate(dict(mode=mode,values=values))
+            if mode=="Allocation":
+                for width in (390,1280):
+                    page.set_viewport_size({"width":width,"height":900})
+                    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                page.screenshot(path="allocation.png",full_page=True)
         page.locator("input").first.fill("0")
         page.get_by_text("Calculate",exact=True).click()
         page.wait_for_selector("strong")
@@ -88,6 +105,13 @@ try:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.get_by_role("link",name="Backtest terminal").click()
         page.wait_for_selector("#run")
+        from preview import write_preview
+        preview=write_preview(records)
+        page.goto(preview.as_uri())
+        for desk in records:
+            page.get_by_role("button",name=desk,exact=True).click()
+            page.wait_for_selector("strong")
+            assert "Recorded" in page.locator("#status").inner_text()
         browser.close()
         print("Chromium dashboard checks passed")
 finally:

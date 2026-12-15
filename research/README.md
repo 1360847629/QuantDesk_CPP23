@@ -122,3 +122,27 @@ separately and are advisory. Inspect the log even when the workflow passes.
 The downloadable source artifact expires after seven days. No deployment is configured.
 Benchmark timings include clock overhead over 100,000 single-thread analytic option
 calls. Shared runners are noisy. Compare builds on the same idle hardware.
+
+## Additional simulation desks
+
+Allocation accepts three aligned series of simple returns in percent, a whole
+position cap from 34 to 100 percent, three simultaneous shocks and confidence.
+It searches every feasible fully invested long-only combination at one percentage
+point resolution. The objective is sample variance with smaller squared weights
+breaking exact ties. The compounded index assumes costless constant-mix rebalancing.
+Weights use the entire sample. The displayed drawdown and tail losses are
+in-sample diagnostics. Compare volatility with the equal-weight baseline.
+
+POV takes mid prices, interval volumes, buy size, participation percent, full
+spread, impact coefficient and fees (last three in bp). Each fill is the lesser
+of remaining quantity and participation times interval volume. Fractional units
+are allowed. Price concession in bp equals half spread plus coefficient times
+the square root of filled volume share. Fees apply to execution notional.
+Shortfall compares spend plus fees plus residual marked at the final mid to
+the original order valued at the first mid. Volume and price are contemporaneous
+simulated inputs. This model omits queue priority and permanent market impact.
+
+After running test.py from research, open QuantDesk-preview.html offline for
+a read-only demonstration. CI packages it and a screenshot as quantdesk-preview.
+All values come from example inputs. Market feed tabs and writable fields
+are excluded from this portable version.

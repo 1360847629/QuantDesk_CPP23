@@ -2,3 +2,12 @@
 select {width:100%;padding:10px;background:#0e141c;color:var(--text);border:1px solid #354252;border-radius:5px;font:inherit}
 #option-form {max-width:560px}
 @media(max-width:600px){header{height:auto;flex-wrap:wrap;padding-block:10px}nav{min-height:40px}}
+
+/* Shared research palette and tabular comparisons */
+:root{--bg:#080f19;--panel:#101c2c;--line:#263649;--green:#59e6c4;--text:#e6edf8;--muted:#afbed1}
+header{background:#0e1927;gap:clamp(12px,3vw,46px)}
+header nav{flex-wrap:wrap;align-items:center}
+header nav a{font-size:14px;text-decoration:none}
+input,td,output,.metric{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+@media(max-width:1024px){header{flex-wrap:wrap;height:auto;padding-block:14px}}

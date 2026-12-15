@@ -117,3 +117,64 @@ def pairs(a,b):
         pos = target
         pnl.append(pnl[-1]+pos*(spread[i+1]-spread[i]))
     return {"Gross PnL":pnl[-1],"Pair units traded":turnover,"Final exposure":pos},pnl
+
+
+def allocation(a, b, c, cap, shocks, confidence):
+    assets = [a, b, c]
+    if not (len(a)==len(b)==len(c) and 4<=len(a)<=10000 and len(shocks)==3):
+        raise ValueError("Supply 4–10000 aligned returns per asset and three shocks")
+    if not (34<=cap<=100 and cap==int(cap) and 0<confidence<100):
+        raise ValueError("Use a whole cap from 34 to 100 and confidence between 0 and 100")
+    if min(a+b+c+shocks)<-100:
+        raise ValueError("Simple returns cannot fall below −100%")
+    cov = [[st.covariance(x,y) for y in assets] for x in assets]
+    def objective(w):
+        variance = sum(w[i]*w[j]*cov[i][j] for i in range(3) for j in range(3))
+        return variance, sum(x*x for x in w)
+    limit = int(cap)
+    candidates = ((i,j,100-i-j) for i in range(limit+1)
+                  for j in range(max(0,100-i-limit),min(100-i,limit)+1))
+    weights = min(candidates,key=objective)
+    def blend(row):
+        return sum(x*w for x,w in zip(row,weights))/100
+    returns = [blend(row) for row in zip(*assets)]
+    var, es = qd.risk([-x for x in returns],confidence/100)
+    wealth = peak = 100.
+    drawdown = 0.
+    line = [wealth]
+    for x in returns:
+        wealth *= 1+x/100
+        peak = max(peak,wealth)
+        drawdown = max(drawdown,100*(1-wealth/peak))
+        line.append(wealth)
+    return {"Weight "+key+" %":w for key,w in zip("ABC",weights)} | {
+        "Volatility %":st.stdev(returns),"Equal weight vol %":st.stdev(
+            [st.mean(row) for row in zip(*assets)]),
+        "VaR %":var,"CVaR %":es,"Max drawdown %":drawdown,
+        "Scenario PnL %":blend(shocks)},line
+
+
+def participation(prices, volumes, size, rate, spread, impact, fee):
+    if not (len(prices)==len(volumes) and 2<=len(prices)<=10000
+            and min(prices)>0 and min(volumes)>=0 and sum(volumes)>0
+            and size>0 and 0<rate<=100 and 0<=min(spread,impact,fee)
+            and max(spread,impact,fee)<=1000):
+        raise ValueError("Check aligned prices, nonnegative volume, size, participation and costs")
+    filled = spent = charges = 0.
+    line = [0.]
+    for mid, volume in zip(prices,volumes):
+        qty = min(size-filled,volume*rate/100)
+        if qty>0:
+            price = mid*(1+(spread/2+impact*math.sqrt(qty/volume))/10000)
+            spent += price*qty
+            charges += price*qty*fee/10000
+            filled += qty
+        line.append(100*filled/size)
+    benchmark = sum(p*v for p,v in zip(prices,volumes))/sum(volumes)
+    cost = spent+charges
+    residual = size-filled
+    return {"Filled units":filled,"Unfilled units":residual,"Fill %":line[-1],
+            "Avg fill":spent/filled,"Fees":charges,"Market VWAP":benchmark,
+            "All-in vs VWAP bp":10000*(cost/filled/benchmark-1),
+            "Opportunity cost":residual*(prices[-1]-prices[0]),
+            "Shortfall bp":10000*((cost+residual*prices[-1])/(size*prices[0])-1)},line
