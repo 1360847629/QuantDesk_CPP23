@@ -1,5 +1,7 @@
 # QuantDesk research lab
 
+**Windows users** · [WSL 2 setup, daily startup and troubleshooting](WINDOWS_WSL.md)
+
 Run from the repository root on Ubuntu 24.04 or Windows with Ubuntu 24.04 in WSL.
 Use Python 3.11+, GCC 13+ and an internet connection for dependency installation.
 
