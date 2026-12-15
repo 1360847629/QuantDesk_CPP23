@@ -1,0 +1,14 @@
+FROM python:3.12-slim-trixie AS build
+RUN apt-get update && apt-get install -y --no-install-recommends g++ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app/research
+COPY src /app/src
+COPY research/*.py research/*.cpp research/*.proto research/build.sh ./
+RUN bash build.sh && rm -f bench
+FROM python:3.12-slim-trixie
+COPY --from=build /usr/local /usr/local
+COPY --from=build /app/research /app/research
+WORKDIR /app/research
+RUN mkdir /app/web
+USER 65534:65534
+ENV OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+CMD ["sh","-c","exec uvicorn cloud_api:api --host 0.0.0.0 --port \"${PORT:-8080}\" --limit-concurrency 8 --no-access-log"]
