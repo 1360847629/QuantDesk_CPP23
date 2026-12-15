@@ -66,3 +66,20 @@ jobs:
             research/*.sh
             research/*.md
           retention-days: 7
+
+  codespaces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build and start the development container
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cli" @devcontainers/cli@0.80.0
+          echo "$RUNNER_TEMP/cli/node_modules/.bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/cli/node_modules/.bin/devcontainer" up --workspace-folder .
+      - name: Verify service persistence and repeat launch
+        run: |
+          devcontainer exec --workspace-folder . research/.venv/bin/python .devcontainer/smoke.py
+          devcontainer exec --workspace-folder . bash .devcontainer/launch.sh

@@ -1,5 +1,7 @@
 # QuantDesk
 
+[Run QuantDesk in GitHub Codespaces](research/CODESPACES.md) · Browser access with no local installation
+
 **Windows users** · [WSL 2 setup, daily startup and troubleshooting](research/WINDOWS_WSL.md)
 
 Run `bash start.sh` on Ubuntu 24.04 or WSL after installing the [build prerequisites](research/README.md). Open [the unified terminal](http://127.0.0.1:8010/terminal/) and select **Analytics lab**. The standalone terminal instructions follow.

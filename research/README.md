@@ -1,5 +1,7 @@
 # QuantDesk research lab
 
+[Run QuantDesk in GitHub Codespaces](CODESPACES.md) · Browser access with no local installation
+
 **Windows users** · [WSL 2 setup, daily startup and troubleshooting](WINDOWS_WSL.md)
 
 Run from the repository root on Ubuntu 24.04 or Windows with Ubuntu 24.04 in WSL.
