@@ -1,5 +1,9 @@
 """Run with python3 -I gateway/dashboard.py. Keep port 8765 private."""
 import http.client
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import panels
 import json
 import os
 import ssl
@@ -52,7 +56,7 @@ def table(columns, rows, empty):
     return f'<div class="scroll"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
-def render(account, positions, orders):
+def render(account, positions, orders, page="/", form=None):
     if account["currency"]!="USD" or not isinstance(positions,list) or not isinstance(orders,list):
         raise ValueError()
     equity = number(account["equity"])
@@ -70,10 +74,14 @@ def render(account, positions, orders):
           o["symbol"],o["side"],o["type"],o.get("qty") or money(o.get("notional")),
           o["filled_qty"],money(o.get("filled_avg_price")),o["status"]) for o in orders],
         "No recent orders")
+    interval=10 if page=="/quotes" else 60
+    refresh=f'<meta http-equiv="refresh" content="{interval}">' if page!="/preview" else ""
+    content=(panels.watch(table,money) if page=="/quotes" else panels.preview(form)
+             if page=="/preview" else panels.research(positions,account,table,money) if page=="/research" else "")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="60"><title>QuantDesk | Private portfolio</title>
+{refresh}<title>QuantDesk | Private portfolio</title>
 <style>
 *{{box-sizing:border-box}}body{{margin:0;background:#080f19;color:#ebf3ff;font:15px/1.55 system-ui;font-variant-numeric:tabular-nums}}
 main{{width:min(94%,1280px);margin:4vh auto}}header,.metrics{{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}}
@@ -82,10 +90,11 @@ p,th,article{{color:#a9bbd2}}article,.scroll{{background:#101d2c;border:1px soli
 article{{padding:18px;flex:1 1 195px;overflow-wrap:anywhere}}strong{{display:block;font-size:23px}}.loss{{color:#ff98aa}}
 .scroll{{overflow:auto}}table{{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right}}
 td,th{{padding:14px;border-bottom:1px solid #23364d}}td:first-child,th:first-child{{text-align:left}}
+nav,form{{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px}}input,select,button{{display:block;border:1px solid #42617c;border-radius:6px;padding:10px;background:#162639;color:white;max-width:100%}}button{{align-self:end;background:#65e6c6;color:#081222;cursor:pointer}}
 </style><main><header><b>QuantDesk &nbsp; / &nbsp; Private portfolio</b><small>ALPACA PAPER · READ ONLY</small></header>
-<h1>Account overview</h1><p>Retrieved {now} · USD · Refreshes every minute · <a href="/">Refresh now</a></p>
+<nav><a href="/">Overview</a><a href="/quotes">Market watch</a><a href="/research">Risk & signals</a><a href="/preview">Order preview</a></nav><h1>Account overview</h1><p>Retrieved {now} · USD · {"Auto refresh every "+str(interval)+"s" if refresh else "Manual refresh"} · <a href="{page}">Refresh now</a></p>
 <div class="metrics">{cards}</div><p>¹ Equity change since the previous close includes any account adjustments. Open P&L is unrealized.</p>
-<h2>Positions · {len(positions)}</h2>{holdings}<h2>Orders · Latest 50</h2>{history}
+{content}<h2>Positions · {len(positions)}</h2>{holdings}<h2>Orders · Latest 50</h2>{history}
 <p>Simulated funds · Separate from the public browser account · No order entry</p></main></html>"""
 
 
@@ -93,15 +102,25 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
+    def do_POST(self):
+        if self.path!="/preview" or not self.headers.get("Content-Length","").isdigit() or not 0<int(self.headers["Content-Length"])<=1024:
+            self.send_error(405)
+            return
+        self.show(self.rfile.read(int(self.headers["Content-Length"])))
+
     def do_GET(self):
+        self.show(None)
+
+    def show(self,form):
+        page=self.path.split("?")[0]
         hosts = {f"localhost:{PORT}",f"127.0.0.1:{PORT}"}
         if os.getenv("CODESPACE_NAME"):
             hosts.add(f'{os.environ["CODESPACE_NAME"]}-{PORT}.app.github.dev')
-        if self.headers.get("Host") not in hosts or self.path.split("?")[0]!="/":
+        if self.headers.get("Host") not in hosts or page not in ("/","/quotes","/research","/preview"):
             self.send_error(404)
             return
         try:
-            body = render(*snapshot()).encode()
+            body = render(*snapshot(),page=page,form=form).encode()
             status = 200
         except (OSError, http.client.HTTPException, ValueError, InvalidOperation, KeyError, TypeError, AttributeError):
             status = 503
@@ -109,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type","text/html; charset=utf-8")
         self.send_header("Cache-Control","private, no-store")
-        self.send_header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         self.send_header("Referrer-Policy","no-referrer")
         self.send_header("Content-Length",str(len(body)))
         self.end_headers()

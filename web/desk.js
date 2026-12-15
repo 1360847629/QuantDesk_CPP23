@@ -196,7 +196,38 @@ function architecture(){
  buttons.forEach(b=>b.onclick=()=>{buttons.forEach(x=>x.setAttribute('aria-pressed',x===b));$('#component').textContent=nodes[b.textContent]})
  buttons[0].click()
 }
-const tabs={'Overview':overview,'Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Architecture':architecture}
+function monitoring(){
+ const age=Math.max(0,(Date.now()-Date.parse(data.built))/3600000)
+ const controller=new AbortController()
+ let timeout
+ view.innerHTML='<article><h2>System monitoring</h2><p>Public build · '+data.built+' · '+data.platform+'</p>'+
+ cards([['Snapshot age',fmt(age,1)+' h'],['Build freshness',age<=36?'Current':'Overdue',age<=36?'up':'down']])+
+ '<h2>Native C++23 · build benchmark</h2>'+
+ table(['Workload','Workers','Tasks / second','p50 ns','p99 ns'],data.bench.map(b=>[b.task,b.threads,fmt(b.rate,0),fmt(b.ns[0],0),fmt(b.ns[2],0)]))+
+ '<p>Build machine throughput. Market timestamps and local execution speeds vary.</p></article>'+
+ '<article><div class="row"><h2>Pricing API · browser to Railway</h2><button id="probe">Check health</button></div><p id="result" role="status">No sample yet. Run a check to measure response time.</p><div id="samples"></div><p>Manual samples in this tab only. Success rate includes network errors and cold starts. Continuous uptime is unmeasured.</p></article>'
+ const button=$('#probe'),result=$('#result'),samples=$('#samples')
+ let total=0,passed=0
+ button.onclick=async()=>{
+  button.disabled=true
+  result.textContent='Checking pricing API…'
+  const start=performance.now(),probe=new AbortController()
+  controller.signal.onabort=()=>probe.abort()
+  timeout=setTimeout(()=>probe.abort(),15000)
+  let ok=false
+  try{
+   const r=await fetch('https://quantdeskcpp23-production.up.railway.app/api/health',{cache:'no-store',credentials:'omit',signal:probe.signal})
+   ok=r.ok&&(await r.json()).status==='ok'
+  }catch{}finally{clearTimeout(timeout)}
+  if(controller.signal.aborted)return
+  total++;passed+=Number(ok)
+  result.textContent=(ok?'Healthy':'Unavailable from this browser')+' · '+new Date().toISOString()
+  samples.innerHTML=cards([['Elapsed',fmt(performance.now()-start,0)+' ms'],['Successful checks',passed+' / '+total],['Sample success',fmt(passed/total*100,1)+'%']])
+  button.disabled=false
+ }
+ dispose=()=>{clearTimeout(timeout);controller.abort()}
+}
+const tabs={'Overview':overview,'Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
 function openTab(name){
  dispose();dispose=redraw=()=>{}
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))

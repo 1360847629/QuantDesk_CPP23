@@ -1,5 +1,6 @@
 name: Private dashboard verification
 on:
+  pull_request:
   push:
     branches: [codespaces/paper-readonly]
 permissions:
@@ -11,6 +12,6 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: python gateway/test_dashboard.py
+      - run: python gateway/test_controls.py && python gateway/test_check_paper.py && python gateway/test_dashboard.py
       - run: python -m pip install playwright && python -m playwright install chromium
       - run: python gateway/browser_dashboard.py

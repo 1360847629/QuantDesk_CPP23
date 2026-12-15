@@ -43,5 +43,10 @@ with sync_playwright() as pw:
     check('#notice','filled')
     p.evaluate('feed.close()')
     expect(p.locator('#send')).to_be_disabled()
+    p.route('**/api/health',lambda route:route.fulfill(json={"status":"ok"},headers={"Access-Control-Allow-Origin":"*"}))
+    p.get_by_role('button',name='Monitoring').click()
+    p.get_by_role('button',name='Check health').click()
+    check('#result','Healthy')
+    check('#samples','100.0%')
     assert not errors,errors
     browser.close()
