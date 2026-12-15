@@ -1,7 +1,7 @@
 name: Cloud API smoke test
 on:
   pull_request:
-    paths: ['research/**', 'src/**', 'Dockerfile.cloud', '.github/workflows/cloud-api.yml', 'render.yaml']
+    paths: ['research/**', 'src/**', 'Dockerfile.cloud', '.github/workflows/cloud-api.yml', 'render.yaml', 'railway.json']
 permissions:
   contents: read
 jobs:
@@ -10,12 +10,12 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -f Dockerfile.cloud -t quantdesk .
+      - run: docker build -f "$(jq -er .build.dockerfilePath railway.json)" -t quantdesk .
       - run: |
           docker run -d --name api --memory 512m --cpus 0.5 -p 127.0.0.1:8080:8080 quantdesk
           trap 'docker logs api' EXIT
           url=http://127.0.0.1:8080
-          curl --retry 10 --retry-all-errors --retry-delay 2 -fsS "$url/api/health"
+          curl --retry 10 --retry-all-errors --retry-delay 2 -fsS "$url$(jq -er .deploy.healthcheckPath railway.json)"
           curl -fsS "$url/calculate" --json '{"mode":"Bonds","values":[5,5,10]}' | jq -e '(.metrics.Price-100 | fabs)<0.000001'
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/calculate" --json '{"mode":"Bonds","values":[-1,5,10]}')" = 422
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/backtest")" = 404
