@@ -1,3 +1,4 @@
+#include "../src/matching.hpp"
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include "../src/research.hpp"
@@ -16,4 +17,13 @@ PYBIND11_MODULE(qd, m) {
         auto [var, es] = quantdesk::historical_risk(std::move(losses), confidence);
         return std::make_pair(var, es);
     }, Release(), py::arg("losses"), py::arg("confidence"));
+    m.def("measure", &quantdesk::measure, Release());
+    py::class_<quantdesk::Matcher>(m,"Matcher")
+        .def(py::init<>())
+        .def("limit",[](quantdesk::Matcher& book,bool buy,long id,long ticks,long lots){
+            py::list out;
+            for(auto fill:book.limit(buy,{id,ticks,lots}))
+                out.append(py::make_tuple(fill.maker,fill.taker,fill.cents,fill.units));
+            return out;
+        });
 }
