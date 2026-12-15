@@ -29,6 +29,10 @@ def research(positions,account,table,money):
 
     def stats():
         hist=c.request("/v2/account/portfolio/history?period=1Y&timeframe=1D")
+        count=sum(1 for v in hist["equity"] if v is not None and c.dec(v)>0)
+        if count<2:
+            return (f"<p>Daily equity observations above zero · {count}. Drawdown needs at least two. "
+                    "Sharpe needs at least three with variation in returns.</p>")
         n,dd,sharpe=c.performance(hist)
         return table(["Daily observations","Max drawdown","Annualized Sharpe"],
                      [(n,f"{dd:.2f}%","—" if sharpe is None else f"{sharpe:.2f}")],"")

@@ -70,6 +70,16 @@ class Tests(unittest.TestCase):
             transport.assert_called_with("/v2/orders",method="POST",payload=dict(qty="2",
                 limit_price="500.00",symbol="SPY",side=side,type="limit",time_in_force="day",client_order_id=uid))
 
+    def test_new_account(self):
+        import panels
+        from dashboard import table,money
+        from unittest.mock import patch
+        def data(path,**kw):
+            if "history" in path:return {"equity":[None,0,100000]}
+            raise ValueError()
+        with patch.object(c,"request",side_effect=data):
+            self.assertIn("above zero · 1",panels.research([],{},table,money))
+
     def test_research(self):
         n,dd,s=c.performance(dict(equity=[0,100,110,99]))
         self.assertAlmostEqual(dd,-10)
