@@ -1,5 +1,7 @@
 # QuantDesk | Quantitative research workstation
 
+[Trading, experiments, private journal import and monitoring](docs/paper.md)
+
 C++23 · Python · WebAssembly · FastAPI · gRPC · GitHub Actions
 
 [Workstation](https://1360847629.github.io/QuantDesk_CPP23/desk.html) · [Backtesting](https://1360847629.github.io/QuantDesk_CPP23/) · [Pricing](https://1360847629.github.io/QuantDesk_CPP23/analytics.html) · [Markets](https://1360847629.github.io/QuantDesk_CPP23/markets.html) · [Reproduce the results](docs/workstation.md)
