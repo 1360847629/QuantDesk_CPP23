@@ -1,6 +1,6 @@
 # QuantDesk
 
-[Open the optional multi-asset research lab setup and model guide](research/README.md). The original terminal instructions follow.
+Run `bash start.sh` on Ubuntu 24.04 or WSL after installing the [build prerequisites](research/README.md). Open [the unified terminal](http://127.0.0.1:8010/terminal/) and select **Analytics lab**. The standalone terminal instructions follow.
 
 A C++23 quantitative research engine with a web dashboard. A runnable portfolio project for explaining time-series processing, strategy rules, independent verification, and frontend development.
 

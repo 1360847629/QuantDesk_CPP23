@@ -42,6 +42,10 @@ with patch("models.urlopen",return_value=io.BytesIO(csv_data.replace(b"\\n",b"\n
     assert "01/03/2024" in app.calculate({"mode":"Treasury","values":["2024"]})["source"]
 client=TestClient(app.app)
 payload={"mode":"Bonds","values":["5","5","10"]}
+assert client.get("/api/health").status_code==200
+assert client.post("/api/backtest",json={"asset":"unknown"}).status_code==400
+assert client.post("/api/backtest",json={"asset":"crypto"}).json()["rows"]>0
+assert qd.fixed(coupon=.05,yield_rate=.05,years=10)==bond
 assert client.post("/calculate",json={"mode":"Risk"}).status_code==422
 assert client.post("/calculate",json=payload).status_code==200
 assert load_workbook(io.BytesIO(client.post("/excel",json=payload).content)).active["A1"].value=="Bonds"
@@ -66,7 +70,11 @@ try:
     with sync_playwright() as pw:
         browser=pw.chromium.launch()
         page=browser.new_page()
-        page.goto(url)
+        with page.expect_response("**/api/backtest") as demo:
+            page.goto(url+"terminal/")
+        assert demo.value.ok and demo.value.json()["rows"]>0
+        page.wait_for_function("document.getElementById('status').textContent.includes('Analysis complete')")
+        page.get_by_role("link",name="Analytics lab").click()
         page.wait_for_selector("strong")
         for mode in ["Options","Curve","Pairs","Risk","Execution","Bonds"]:
             page.get_by_role("button",name=mode,exact=True).click()
@@ -78,6 +86,8 @@ try:
         assert "100.00000" not in page.locator("strong").all_text_contents()
         page.set_viewport_size({"width":390,"height":844})
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.get_by_role("link",name="Backtest terminal").click()
+        page.wait_for_selector("#run")
         browser.close()
         print("Chromium dashboard checks passed")
 finally:

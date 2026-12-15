@@ -1,5 +1,12 @@
 ﻿'use strict';
 const $=id=>document.getElementById(id);
+if(location.pathname==='/terminal/' || location.pathname==='/terminal/index.html'){
+ const lab=document.createElement('a');
+ lab.href='/';
+ lab.textContent='Analytics lab';
+ lab.style.color='#66e8b5';
+ document.querySelector('header nav').append(lab);
+}
 let csv=null,result=null,view='equity',fileVersion=0;
 const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
 function dirty(){if(result)$('status').textContent='Setup changed — run again to update results';}

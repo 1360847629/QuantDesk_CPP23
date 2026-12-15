@@ -1,18 +1,37 @@
 # QuantDesk research lab
 
-The existing backtest terminal still runs through make run from the repository root.
-This optional local application uses its own port and dependencies. It requires Linux,
-GCC 13+, Python 3.11+ with development headers, pip and venv.
+Run from the repository root on Ubuntu 24.04 or Windows with Ubuntu 24.04 in WSL.
+Use Python 3.11+, GCC 13+ and an internet connection for dependency installation.
 
 ```sh
-cd research
-python3 -m venv .venv
-source .venv/bin/activate
-bash build.sh
-python app.py
+sudo apt install build-essential python3-dev python3-venv
+bash start.sh
 ```
 
-Open http://127.0.0.1:8010/ and select a desk. Changes clear the old result.
+The launcher creates research/.venv, builds the CLI, regenerates synthetic demos,
+installs Python packages, compiles the pybind11 extension for the active interpreter,
+generates gRPC stubs and starts both servers. Stop with Ctrl+C. After setup, for a
+quick restart without rebuilding, run `research/.venv/bin/python research/app.py`
+from the root. Rerun the launcher after native code or dependency changes.
+
+## Local architecture
+
+- http://127.0.0.1:8010/terminal/ serves the original dashboard. Its POST /api/backtest
+  streams at most 32 MiB into FastAPI. A worker thread invokes the shared CLI adapter
+  with two concurrent jobs and a 60-second subprocess timeout. Temporary uploads are
+  removed after execution. The standalone server.py uses this same adapter.
+- Choose Analytics lab to reach http://127.0.0.1:8010/ and Backtest terminal to return.
+  The standalone terminal and GitHub Pages retain their existing paths.
+- GET /api/health checks native module loading, engine and demo availability.
+  On failure rerun the build and check that ports 8010 and 50051 are free.
+- POST /calculate and /excel validate a mode and ordered values with Pydantic.
+  The REST and gRPC handlers share calculate(). The qd module exposes fixed,
+  european and risk with the Python interpreter lock released during native work.
+  Conversion back to Python occurs after reacquiring the lock.
+- These are local services. No cross-origin setup or public hosting is required.
+
+For the test and benchmark commands below first run
+`cd research && source .venv/bin/activate`. Select a desk. Changes clear the old result.
 Calculate reruns the model. Excel sends a fresh request and downloads a workbook
 containing inputs in form order, provenance, metrics and the plotted sequence.
 Market snapshots may move between requests. No macros or credentials are required.

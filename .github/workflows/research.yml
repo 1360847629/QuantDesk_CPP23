@@ -22,6 +22,17 @@ jobs:
           python -m playwright install chromium
           python test.py
           ./bench
+      - name: Check unified launcher
+        run: |
+          bash start.sh > /tmp/quantdesk.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true; cat /tmp/quantdesk.log' EXIT
+          for i in {1..90}; do
+            kill -0 "$pid"
+            if curl -fs http://127.0.0.1:8010/api/health; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Probe public market feeds
         continue-on-error: true
         working-directory: research
@@ -41,6 +52,11 @@ jobs:
         with:
           name: quantdesk-research-source
           path: |
+            start.sh
+            Makefile
+            web/
+            scripts/generate.py
+            src/engine.cpp
             src/*.hpp
             research/*.py
             research/*.cpp

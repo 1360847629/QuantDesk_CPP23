@@ -18,7 +18,7 @@ strong{display:block;font:21px monospace;margin-top:8px;overflow-wrap:anywhere}
 a{color:#59e6c4}#status{color:#ffc67b}section>div{min-width:0}
 @media(max-width:740px){section{grid-template-columns:1fr}button{padding:8px}}
 </style>
-<header><b><span>Q</span> QuantDesk</b><small>RESEARCH LAB &nbsp; / &nbsp; LOCAL ONLY</small></header>
+<header><b><span>Q</span> QuantDesk</b><a href="/terminal/">Backtest terminal</a><small>RESEARCH LAB &nbsp; / &nbsp; LOCAL ONLY</small></header>
 <main><nav></nav><div class="top"><h1></h1><p id="status" role="status"></p></div>
 <section><form></form><div><article></article>
 <figure><figcaption></figcaption><svg viewBox="0 0 660 240" role="img" aria-label="Scenario series">
@@ -55,7 +55,7 @@ async function request(exporting){
  try{
  const res=await fetch(exporting?'/excel':'/calculate',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({mode,values:Array.from(document.querySelectorAll('input'),i=>i.value)})})
- if(!res.ok)throw Error((await res.json()).detail)
+ if(!res.ok){const d=(await res.json()).detail;throw Error(Array.isArray(d)?d.map(x=>x.msg).join(', '):d)}
  if(id!==version)return
  if(exporting){
  const a=document.createElement('a')
