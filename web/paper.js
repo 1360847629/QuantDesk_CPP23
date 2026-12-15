@@ -17,6 +17,7 @@ function paper(){
  const key='qd.paper.v1.'+(streaming?'stream':'snapshot'),symbols=['BTC','ETH']
  let saved=localStorage.getItem(key),engine=new Paper(crypto.randomUUID(),JSON.parse(saved)),s=engine.s
  let socket,timer,closed=false,replace=null,last={},books={},paint=0
+ const minutes={BTC:[],ETH:[]}
  const usd=n=>'$'+fmt(n/100),units=n=>fmt(n/1e6,6)
  const dates=Object.keys(daily['BTC-USD']).filter(t=>daily['ETH-USD'][t]).sort((a,b)=>Number(a)-Number(b))
  const returns=dates.slice(1).map((t,i)=>symbols.map(k=>daily[k+'-USD'][t][1]/daily[k+'-USD'][dates[i]][1]-1))
@@ -28,7 +29,7 @@ function paper(){
  '<label>Units <input id="qty" type="number" required min="0.000001" step="0.000001" value="0.01"></label><label>Limit USD <input disabled id="price" min="0.01" step="0.01" type="number" required></label>'+
  '<button id="send">Submit paper order</button><button id="clear" type="button" hidden>Discard edit</button></form><output id="notice" role="status"></output>'+
  '<p>Markets sweep visible liquidity and expire. Limits fill when marketable. Amending replaces the remaining quantity and resets priority.</p></article>'+
- '<article><h2 id="depthTitle"></h2><div id="levels"></div></article></div><article id="risk"></article><article id="open"></article><article id="history"></article>'
+ '<article><h2 id="depthTitle"></h2><div id="levels"></div></article></div><article id="intraday" hidden></article><article id="risk"></article><article id="open"></article><article id="history"></article>'
  function stop(){
   closed=true;clearInterval(timer);socket?.close()
  }
@@ -45,6 +46,14 @@ function paper(){
  }
  function render(){
   if(closed)return
+  const candles=minutes[coin],panel=$('#intraday')
+  panel.hidden=!candles.length
+  if(candles.length){
+   if(!panel.childElementCount)panel.innerHTML='<h2></h2>'+plotBox
+   panel.firstChild.textContent=coin+' · 1 min midpoint candles · UTC · bars count sampled quotes'
+   const bars=candles.slice(-60)
+   chart([],bars.map(b=>b[0].slice(11)),i=>['O','H','L','C','Samples'].map((label,j)=>label+' '+fmt(bars[i][j+1])).join('  '),bars)
+  }
   const nav=engine.equity(),gross=nav-s.cash,day=nav-s.opening
   $('#pause').textContent=s.halt?'Resume':'Halt & cancel all'
   $('#pause').disabled=!!s.loss
@@ -101,14 +110,16 @@ function paper(){
    if(s.snapshot?.[k]?.source===snap.stamp)engine.books[k]=s.snapshot[k]
    else engine.quote(k,snap.rows,snap.stamp)
   }
-  s.snapshot=engine.books;engine.guard();commit();render();return
+  s.snapshot=engine.books;engine.guard();commit();render()
+  timer=setInterval(()=>{if(s.day!==new Date().toISOString().slice(0,10)){engine.guard();commit();render()}},1000)
+  return
  }
  function start(){
   books={BTC:new Depth(),ETH:new Depth()}
   socket=new WebSocket('wss://ws-feed.exchange.coinbase.com')
   socket.onopen=()=>socket.send(JSON.stringify({type:'subscribe',product_ids:symbols.map(k=>k+'-USD'),channels:['level2_batch']}))
   socket.onmessage=e=>{
-   if(closed)return
+   if(closed||document.hidden)return
    try{
     const m=JSON.parse(e.data),k=m.product_id?.split('-')[0]
     if(!symbols.includes(k)||!['snapshot','l2update'].includes(m.type))return
@@ -117,6 +128,13 @@ function paper(){
     last[k]=Date.now()
     const before=s.events.length
     engine.quote(k,books[k].top(20),'Live '+new Date().toISOString().slice(11,19))
+    const mid=s.marks[k]/100,t=new Date().toISOString().slice(0,16),series=minutes[k],bar=series.at(-1)
+    if(bar?.[0]===t){
+     bar[2]=Math.max(bar[2],mid);bar[3]=Math.min(bar[3],mid);bar[4]=mid;bar[5]++
+    }else{
+     series.push([t,mid,mid,mid,mid,1])
+     if(series.length>60)series.shift()
+    }
     if(s.events.length!==before)commit()
    }catch{socket.close()}
   }
@@ -127,6 +145,7 @@ function paper(){
   if(document.hidden){socket.close();return}
   if(socket.readyState===3&&Date.now()-paint>10000){paint=Date.now();last={};start()}
   for(const k of symbols)if(Date.now()-last[k]>5000&&engine.books[k])socket.close()
-  engine.guard();render()
+  const count=s.events.length
+  engine.guard();if(count!==s.events.length)commit();render()
  },500)
 }

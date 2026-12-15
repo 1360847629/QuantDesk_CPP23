@@ -68,6 +68,9 @@ def build(folder, executable):
             key=url.split('/chart/')[1].split('?')[0]
             item=json.loads(payload)['chart']['result'][0]
             q=item['indicators']['quote'][0]
+            stamps=[datetime.fromtimestamp(t,timezone.utc).date() for t in item['timestamp'] if t]
+            if len(set(stamps))!=len(stamps):
+                raise ValueError(f'Duplicate source sessions for {key}')
             candles[key]={datetime.fromtimestamp(t,timezone.utc).date().isoformat():row
                           for t,*row in zip(item['timestamp'],*(q[k] for k in ('open','high','low','close','volume')),strict=True)
                           if t and all(x is not None and math.isfinite(x) for x in row)

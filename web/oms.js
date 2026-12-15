@@ -37,7 +37,17 @@ class Paper {
  }
  quote(symbol,rows,source){
   if(!rows.length||rows.some(r=>r.length!==4||!r.every(v=>Number.isFinite(v)&&v>0)||r[0]>=r[2]))throw Error('Invalid depth')
+  const previous=this.books[symbol]
   this.books[symbol]={rows:rows.map(([b,q,a,u])=>[Math.round(b*100),Math.floor(q*1e6),Math.round(a*100),Math.floor(u*1e6)]),source}
+  const book=this.books[symbol]
+  book.reported=book.rows.map(r=>r.slice())
+  // Only newly displayed size replenishes a consumed price within a connection.
+  if(previous&&source.startsWith('Live ')){
+   for(const row of book.rows)for(const i of [0,2]){
+    const j=previous.rows.findIndex(x=>x[i]===row[i])
+    if(j>=0)row[i+1]=Math.max(0,row[i+1]-previous.reported[j][i+1]+previous.rows[j][i+1])
+   }
+  }
   this.s.marks[symbol]=Math.round((rows[0][0]+rows[0][2])*50)
   this.guard()
   for(const o of this.active().filter(x=>x.symbol===symbol).sort((a,b)=>a.buy!==b.buy?Number(b.buy)-Number(a.buy):a.buy?b.limit-a.limit:a.limit-b.limit))this.match(o)

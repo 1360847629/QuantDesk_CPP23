@@ -41,9 +41,9 @@ function chart(series,labels,describe,bars){
    line.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));ctx.stroke()
   })
   ctx.fillStyle='#a1b3cb'
-  const ticks=w<450?3:Math.min(6,n)
+  const ticks=Math.min(w<450?3:6,n)
   for(let i=0;i<ticks;i++){
-   const k=Math.round((n-1)*i/(ticks-1))
+   const k=Math.round((n-1)*i/Math.max(1,ticks-1))
    ctx.fillText(labels[k],Math.max(0,x(k)-28),height-4)
   }
   ctx.strokeStyle='#8daac1';ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x(index),5);ctx.lineTo(x(index),height-21);ctx.stroke()
