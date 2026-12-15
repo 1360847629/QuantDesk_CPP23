@@ -32,10 +32,23 @@ jobs:
           path: reviewed
           persist-credentials: false
 
-      - name: Install Emscripten
-        uses: mymindstorm/setup-emsdk@v14
+      - name: Check out official Emscripten SDK
+        uses: actions/checkout@v5
         with:
-          version: latest
+          repository: emscripten-core/emsdk
+          ref: 5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd # 7.0.5
+          path: emsdk
+          persist-credentials: false
+      - name: Install Emscripten
+        working-directory: emsdk
+        run: |
+          ./emsdk install 7.0.5
+          ./emsdk activate 7.0.5
+          source ./emsdk_env.sh
+          echo "$EMSDK/upstream/emscripten" >> "$GITHUB_PATH"
+          echo "EMSDK=$EMSDK" >> "$GITHUB_ENV"
+          echo "EMSDK_NODE=$EMSDK_NODE" >> "$GITHUB_ENV"
+          em++ --version
 
       - name: Compile C++ to WebAssembly
         run: |
@@ -88,10 +101,10 @@ jobs:
           python reviewed/research/verify_markets.py http://127.0.0.1:8044/
           python scripts/check_pages.py http://127.0.0.1:8044/
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload website
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -110,7 +123,7 @@ jobs:
           sparse-checkout: research
       - name: Deploy website
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Verify deployed pages
         run: |
           url="${{ steps.deployment.outputs.page_url }}"
