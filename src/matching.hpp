@@ -2,7 +2,10 @@
 #include <string>
 #include <algorithm>
 #include <chrono>
-#include <deque>
+#include <list>
+#include <unordered_map>
+#include <limits>
+#include <string_view>
 #include <future>
 #include <map>
 #include <stdexcept>
@@ -12,36 +15,101 @@ namespace quantdesk {
 struct Order { long id, cents, units; };
 struct Fill { long maker, taker, cents, units; };
 class Matcher {
-    std::map<long,std::deque<Order>,std::greater<long>> bids;
-    std::map<long,std::deque<Order>> asks;
+    using Queue=std::list<Order>;
+    std::map<long,Queue,std::greater<long>> bids;
+    std::map<long,Queue> asks;
+    struct Entry { bool buy; Queue::iterator it; };
+    std::unordered_map<long,Entry> active;
     long last=0;
-    template<class Side, class Contra>
-    static std::vector<Fill> cross(bool buy,Order order,Side& own,Contra& other){
+
+    template<class Book>
+    static bool enough(const Book& book,bool buy,long price,long needed){
+        for(const auto& [tick,queue]:book){
+            if(buy?tick>price:tick<price) break;
+            for(const auto& o:queue){
+                if(o.units>=needed) return true;
+                needed-=o.units;
+            }
+        }
+        return false;
+    }
+    template<class Side,class Contra>
+    std::vector<Fill> cross(bool buy,Order o,Side& own,Contra& other,bool rest){
         std::vector<Fill> out;
-        while(order.units && !other.empty()){
+        while(o.units && !other.empty()){
             auto level=other.begin();
-            if(buy ? level->first>order.cents : level->first<order.cents) break;
+            if(buy ? level->first>o.cents : level->first<o.cents) break;
             auto& q=level->second;
             auto& front=q.front();
-            long n=std::min(order.units,front.units);
-            out.push_back({front.id,order.id,front.cents,n});
+            long n=std::min(o.units,front.units);
+            out.push_back({front.id,o.id,front.cents,n});
             front.units-=n;
-            order.units-=n;
-            if(!front.units) q.pop_front();
+            o.units-=n;
+            if(!front.units){
+                active.erase(front.id);
+                q.pop_front();
+            }
             if(q.empty()) other.erase(level);
         }
-        if(order.units) own[order.cents].push_back(order);
+        if(o.units && rest){
+            auto& q=own[o.cents];
+            q.push_back(o);
+            active.emplace(o.id,Entry{buy,std::prev(q.end())});
+        }
         return out;
     }
+    std::vector<Fill> place(bool buy,Order o,bool rest){
+        return buy?cross(true,o,bids,asks,rest):cross(false,o,asks,bids,rest);
+    }
 public:
-    std::vector<Fill> limit(bool buy,Order order){
-        if(order.id<=last || order.cents<=0 || order.units<=0)
+    Matcher()=default;
+    Matcher(const Matcher&)=delete;
+    Matcher& operator=(const Matcher&)=delete;
+    long remaining(long id) const{
+        auto pos=active.find(id);
+        return pos==active.end()?0:pos->second.it->units;
+    }
+    long cancel(long id){
+        auto pos=active.find(id);
+        if(pos==active.end()) throw std::invalid_argument("Unknown resting order");
+        auto [buy,it]=pos->second;
+        auto [oid,tick,units]=*it;
+        auto remove=[&](auto& book){
+            auto level=book.find(tick);
+            level->second.erase(it);
+            if(level->second.empty()) book.erase(level);
+        };
+        if(buy) remove(bids); else remove(asks);
+        active.erase(pos);
+        return units;
+    }
+    std::vector<Fill> amend(long id,long ticks,long lots){
+        if(!remaining(id)||ticks<=0||lots<=0) throw std::invalid_argument("Invalid amendment");
+        auto [buy,it]=active.at(id);
+        if(ticks==it->cents && lots<=it->units){
+            it->units=lots;
+            return {};
+        }
+        cancel(id);
+        return place(buy,{id,ticks,lots},true);
+    }
+    std::vector<Fill> limit(bool buy,Order o,std::string_view tif="GTC"){
+        if(o.id<=last||o.cents<=0||o.units<=0)
             throw std::invalid_argument("Use increasing IDs and positive integer ticks and lots");
-        last=order.id;
-        return buy?cross(true,order,bids,asks):cross(false,order,asks,bids);
+        if(tif!="GTC"&&tif!="IOC"&&tif!="FOK"&&tif!="POST")
+            throw std::invalid_argument("Unknown time in force");
+        const bool marketable=buy?(!asks.empty()&&asks.begin()->first<=o.cents)
+                                 :(!bids.empty()&&bids.begin()->first>=o.cents);
+        if(tif=="POST"&&marketable) throw std::invalid_argument("Post-only would cross");
+        last=o.id;
+        if(tif=="FOK"&&!(buy?enough(asks,true,o.cents,o.units):enough(bids,false,o.cents,o.units)))
+            return {};
+        return place(buy,o,tif=="GTC"||tif=="POST");
+    }
+    std::vector<Fill> market(bool buy,long id,long lots){
+        return limit(buy,{id,buy?std::numeric_limits<long>::max():1,lots},"IOC");
     }
 };
-
 // Each worker owns one independent book. Time every paired insert and cross.
 inline std::map<std::string,double> measure(){
     using clock=std::chrono::steady_clock;

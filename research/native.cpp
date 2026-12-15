@@ -18,12 +18,23 @@ PYBIND11_MODULE(qd, m) {
         return std::make_pair(var, es);
     }, Release(), py::arg("losses"), py::arg("confidence"));
     m.def("measure", &quantdesk::measure, Release());
-    py::class_<quantdesk::Matcher>(m,"Matcher")
+    auto encode=[](const std::vector<quantdesk::Fill>& fills){
+        py::list out;
+        for(auto f:fills) out.append(py::make_tuple(f.maker,f.taker,f.cents,f.units));
+        return out;
+    };
+    using Book=quantdesk::Matcher;
+    py::class_<Book>(m,"Matcher")
         .def(py::init<>())
-        .def("limit",[](quantdesk::Matcher& book,bool buy,long id,long ticks,long lots){
-            py::list out;
-            for(auto fill:book.limit(buy,{id,ticks,lots}))
-                out.append(py::make_tuple(fill.maker,fill.taker,fill.cents,fill.units));
-            return out;
+        .def("limit",[encode](Book& b,bool buy,long id,long ticks,long lots,std::string tif){
+            return encode(b.limit(buy,{id,ticks,lots},tif));
+        },py::arg("buy"),py::arg("id"),py::arg("ticks"),py::arg("lots"),py::arg("tif")="GTC")
+        .def("market",[encode](Book& b,bool buy,long id,long lots){
+            return encode(b.market(buy,id,lots));
+        })
+        .def("cancel",&Book::cancel)
+        .def("remaining",&Book::remaining)
+        .def("amend",[encode](Book& b,long id,long ticks,long lots){
+            return encode(b.amend(id,ticks,lots));
         });
 }

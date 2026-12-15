@@ -122,11 +122,17 @@ jobs:
           curl -fsS --retry-connrefused --retry 6 http://127.0.0.1:8081/markets.html >/dev/null
           python verify_markets.py http://127.0.0.1:8081/
 
-  availability:
+  native:
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: python research/availability.py
+      - run: |
+          cd research
+          sudo apt-get update -qq
+          sudo apt-get install -y libboost-dev nlohmann-json3-dev libssl-dev
+          bash build.sh
+          python availability.py
+          python test_stream.py
