@@ -33,6 +33,13 @@ book.limit(False,101,1)
 assert book.limit(True,102,2)==[(101,1),(102,1)]
 assert book.ask=={102:1}
 assert m.execution([10,20],[1,3],100.)[0]["VWAP"]==17.5
+from unittest.mock import patch
+with patch("app.urlopen",return_value=io.BytesIO(b'{"bid":"99","ask":"101","price":"100","time":"2020-01-01T00:00:00Z"}')):
+    btc=app.calculate({"mode":"BTC"})
+    assert btc["metrics"]["Spread bp"]==200 and "stale" in btc["source"]
+csv_data=b"Date,1 Yr,2 Yr,3 Yr,5 Yr,7 Yr,10 Yr,20 Yr,30 Yr\\n01/03/2024,4,4,4,4,4,4,4,4\\n"
+with patch("models.urlopen",return_value=io.BytesIO(csv_data.replace(b"\\n",b"\n"))):
+    assert "01/03/2024" in app.calculate({"mode":"Treasury","values":["2024"]})["source"]
 client=TestClient(app.app)
 payload={"mode":"Bonds","values":["5","5","10"]}
 assert client.post("/calculate",json={"mode":"Risk"}).status_code==422

@@ -11,15 +11,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - run: make demo && python3 tests/test_engine.py && python3 tests/test_api.py && node --check web/app.js
-      - if: hashFiles('research/test.py') != ''
-        run: |
+      - run: |
           cd research
           bash build.sh
           python -m pip install playwright httpx
           python -m playwright install chromium
           python test.py
           ./bench
+      - name: Probe public market feeds
+        continue-on-error: true
+        working-directory: research
+        run: |
+          python - <<'PY'
+          from app import calculate
+          failed = []
+          for mode,values in [('Treasury',['2024']),('BTC',[])]:
+              try:
+                  print(calculate(dict(mode=mode,values=values))['source'])
+              except Exception as error:
+                  print(mode,error)
+                  failed.append(mode)
+          assert not failed, failed
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: quantdesk-research-source
+          path: |
+            src/*.hpp
+            research/*.py
+            research/*.cpp
+            research/*.proto
+            research/*.html
+            research/*.sh
+            research/*.md
+          retention-days: 7

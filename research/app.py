@@ -1,4 +1,7 @@
 import io
+import json
+from datetime import timezone
+from urllib.request import Request, urlopen
 import math
 from pathlib import Path
 from datetime import datetime
@@ -33,7 +36,23 @@ def calculate(data):
         return n
     def vector(x):
         return [number(v) for v in str(x).split(",")]
-    if mode=="Treasury":
+    if mode=="BTC":
+        req = Request("https://api.exchange.coinbase.com/products/BTC-USD/ticker",
+                      headers={"User-Agent":"QuantDeskResearch/2"})
+        with urlopen(req,timeout=6) as response:
+            tick = json.loads(response.read(16000))
+        bid,last,ask = [number(tick[key]) for key in ("bid","price","ask")]
+        if not 0<bid<=ask or last<=0:
+            raise ValueError("Invalid market snapshot")
+        stamp = datetime.fromisoformat(tick["time"].replace("Z","+00:00"))
+        age = (datetime.now(timezone.utc)-stamp).total_seconds()
+        label = "Live snapshot" if 0<=age<=60 else "Historical / stale"
+        source = f"{label} · Coinbase BTC-USD · last trade {stamp.isoformat()}"
+        mid = (bid+ask)/2
+        metrics = {"Bid":bid,"Ask":ask,"Mid":mid,"Last":last,"Spread bp":10000*(ask-bid)/mid}
+        axis,line = "Bid / last trade / ask (USD)",[bid,last,ask]
+        values = []
+    elif mode=="Treasury":
         year = int(number(values[0]))
         if not 1990<=year<=datetime.now().year:
             raise ValueError("Invalid year")
@@ -88,7 +107,7 @@ def run(data:dict):
     except (ValueError,KeyError,TypeError,IndexError,OverflowError) as err:
         raise HTTPException(422,str(err))
     except OSError:
-        raise HTTPException(502,"Treasury unavailable")
+        raise HTTPException(502,"Market data unavailable")
 
 
 @app.post("/excel")

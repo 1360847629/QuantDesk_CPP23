@@ -28,6 +28,7 @@ a{color:#59e6c4}#status{color:#ffc67b}section>div{min-width:0}
 <script>
 const $=s=>document.querySelector(s)
 const models={
+ BTC:['BTC-USD snapshot','',''],
  Bonds:['Fixed income','Coupon %|Yield %|Years','5;5;10'],
  Curve:['Par to zero curve','Par % · 1,2,3,5,7,10,20,30Y','4,4.1,4.2,4.3,4.35,4.4,4.6,4.7'],
  Treasury:['US Treasury history','Observation year · latest complete date','2024'],
@@ -42,7 +43,7 @@ function select(name){
  const [title,fields,seed]=models[name]
  $('h1').textContent=title
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.textContent===name))
- $('form').innerHTML=fields.split('|').map((field,i)=>'<label>'+field+'<input required value="'+seed.split(';')[i]+'"></label>').join('')+
+ $('form').innerHTML=(fields?fields.split('|'):[]).map((field,i)=>'<label>'+field+'<input required value="'+seed.split(';')[i]+'"></label>').join('')+
  '<button class="primary">Calculate</button> <button type="button" id="excel">Excel ↓</button>'
  $('#excel').onclick=()=>request(true)
  request(false)

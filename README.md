@@ -1,5 +1,7 @@
 # QuantDesk
 
+[Open the optional multi-asset research lab setup and model guide](research/README.md). The original terminal instructions follow.
+
 A C++23 quantitative research engine with a web dashboard. A runnable portfolio project for explaining time-series processing, strategy rules, independent verification, and frontend development.
 
 ## Markets and strategies
