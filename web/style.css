@@ -2,3 +2,9 @@
 select {width:100%;padding:10px;background:#0e141c;color:var(--text);border:1px solid #354252;border-radius:5px;font:inherit}
 #option-form {max-width:560px}
 @media(max-width:600px){header{height:auto;flex-wrap:wrap;padding-block:10px}nav{min-height:40px}}
+
+header{height:auto;min-height:78px;flex-wrap:wrap;gap:22px;padding-block:12px}
+nav{flex-wrap:wrap;height:auto;align-items:center}
+.markets{color:var(--green);text-decoration:none;font-weight:600;font-size:14px}
+.markets:hover{text-decoration:underline}
+@media(max-width:760px){nav{gap:12px}header{gap:8px}}
