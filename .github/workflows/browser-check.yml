@@ -76,6 +76,8 @@ jobs:
           trap 'kill "$pid"' EXIT
           python reviewed/research/verify_markets.py http://127.0.0.1:8044/
           python scripts/check_pages.py http://127.0.0.1:8044/
+      - name: Verify live Railway from the public Pages origin
+        run: python scripts/check_railway.py
       - uses: actions/upload-artifact@v4
         with:
           name: quantdesk-interactive-preview
