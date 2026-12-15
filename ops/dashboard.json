@@ -1,0 +1,113 @@
+{
+  "uid": "quantdesk",
+  "title": "QuantDesk warehouse",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "SQL API up",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "qd"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"quantdesk\"}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Candle count",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "qd"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "qd_bars",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "File age (s)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "qd"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "qd_snapshot_age_seconds",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "SQL failures",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "qd"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "qd_failures_total",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Query p95 (s)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "qd"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95,rate(qd_query_seconds_bucket[2m]))",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

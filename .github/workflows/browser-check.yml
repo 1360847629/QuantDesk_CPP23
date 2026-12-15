@@ -95,6 +95,8 @@ jobs:
           python scripts/check_desk.py http://127.0.0.1:8044/
           python scripts/check_paper.py http://127.0.0.1:8044/
           python scripts/check_pages.py http://127.0.0.1:8044/
+      - name: Exercise local SQL and observability containers
+        run: bash ops/check.sh
       - name: Verify live Railway from the public Pages origin
         run: python scripts/check_railway.py
       - uses: actions/upload-artifact@v7
