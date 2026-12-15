@@ -1,6 +1,6 @@
 """Test the built terminal, including deterministic exchange message handling."""
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError
 
 with sync_playwright() as p:
     browser=p.chromium.launch()
@@ -57,4 +57,18 @@ with sync_playwright() as p:
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(tab,width)
     assert not errors,errors
     print('Verified workstation views, mobile, CSV, simulated ticker and disconnect fallback')
+    # The live check is separate from deterministic mock coverage.
+    live=browser.new_page(viewport={"width":1440,"height":1050})
+    live.goto(sys.argv[1]+'desk.html')
+    live.locator('#book table').wait_for()
+    try:
+        live.wait_for_function("""() => document.querySelector('#feed').textContent.includes('live')
+            && document.querySelector('#feed').dataset.updates>0""",timeout=14500)
+    except TimeoutError:
+        assert 'snapshot' in live.locator('#feed').inner_text()
+        print('Coinbase stream unavailable on runner. Dated fallback verified.')
+    else:
+        assert live.locator('#book tbody tr').count()==9
+        print('Verified live Coinbase snapshot + incremental depth',live.locator('#feed').inner_text())
+    live.screenshot(path='workstation.png',full_page=True)
     browser.close()

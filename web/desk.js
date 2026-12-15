@@ -78,7 +78,7 @@ function connect(){
     '<p>Spread $'+fmt(rows[0][2]-rows[0][0])+' · sizes in '+coin+'</p>'
   status.textContent='Coinbase · '+label
  }
- function saved(){show(snap.rows,'snapshot '+snap.stamp);$('#tick').textContent=coin+' · recorded mid $'+fmt((snap.rows[0][0]+snap.rows[0][2])/2)}
+ function saved(){status.dataset.updates=0;show(snap.rows,'snapshot '+snap.stamp);$('#tick').textContent=coin+' · recorded mid $'+fmt((snap.rows[0][0]+snap.rows[0][2])/2)}
  function start(){
   if(closed)return
   const book=new Depth()
@@ -98,6 +98,7 @@ function connect(){
     if(m.type==='error')return reset()
     if(m.product_id!==product||!['snapshot','l2update'].includes(m.type))return
     book.apply(m);last=Date.now()
+    status.dataset.updates=m.type==='snapshot'?0:Number(status.dataset.updates||0)+1
     if(last-paint<500)return
     paint=last
     const rows=book.top(9)

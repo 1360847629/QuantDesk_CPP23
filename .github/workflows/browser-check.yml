@@ -105,3 +105,9 @@ jobs:
           path: dist
           name: quantdesk-pages-check
           retention-days: 1
+      - name: Save workstation screenshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: workstation-screenshot
+          path: workstation.png
+          retention-days: 7
