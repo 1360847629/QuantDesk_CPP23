@@ -1,0 +1,16 @@
+name: Private dashboard verification
+on:
+  push:
+    branches: [codespaces/paper-readonly]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python gateway/test_dashboard.py
+      - run: python -m pip install playwright && python -m playwright install chromium
+      - run: python gateway/browser_dashboard.py
