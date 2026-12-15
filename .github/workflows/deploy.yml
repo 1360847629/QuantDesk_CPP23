@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '37 2 * * *'
+
+concurrency:
+  group: quantdesk-pages
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -22,7 +28,7 @@ jobs:
       - name: Check out verified analytics
         uses: actions/checkout@v5
         with:
-          ref: 53aaa35828c82e1ee7aa2bd96d72c309e6e76a35
+          ref: 4c2fc7b83cc08b19a848431a99aef78bb83c7e27
           path: reviewed
           persist-credentials: false
 
@@ -54,11 +60,16 @@ jobs:
           python -m pip install playwright
           python -m playwright install chromium
           python scripts/public_dashboard.py
-          sed -i 's/class="markets" hidden/class="markets"/;s@C++ ENGINE / LOCAL@C++23 / WEBASSEMBLY@' dist/index.html
+          cp reviewed/research/{markets.html,markets.js,depth.js} dist/
+          node reviewed/research/test_depth.js
+          python reviewed/research/test_markets.py
+          python reviewed/research/markets.py dist/feeds || (sleep 15 && python reviewed/research/markets.py dist/feeds)
+          sed -i 's/class="markets" hidden/class="markets"/g;s@C++ ENGINE / LOCAL@C++23 / WEBASSEMBLY@' dist/index.html
           sed -i "s/location.hostname.endsWith('github.io')/true/g" dist/app.js
           python -m http.server 8044 --bind 127.0.0.1 -d dist &
           pid=$!
           trap 'kill "$pid"' EXIT
+          python reviewed/research/verify_markets.py http://127.0.0.1:8044/
           python scripts/check_pages.py http://127.0.0.1:8044/
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -83,7 +94,7 @@ jobs:
         run: |
           url="${{ steps.deployment.outputs.page_url }}"
           for attempt in {1..15}; do
-            if curl -fsSL "${url%/}/analytics.html?release=$GITHUB_SHA" -o /tmp/analytics && grep -q 'const snapshots=' /tmp/analytics && curl -fsSL "${url%/}/?release=$GITHUB_SHA" -o /tmp/index && grep -q 'Market analytics' /tmp/index; then
+            if curl -fsSL "${url%/}/analytics.html?release=$GITHUB_SHA" -o /tmp/analytics && grep -q 'const snapshots=' /tmp/analytics && curl -fsSL "${url%/}/?release=$GITHUB_SHA" -o /tmp/index && grep -q 'Market analytics' /tmp/index && curl -fsSL "${url%/}/markets.html?release=$GITHUB_SHA" -o /tmp/markets && grep -q 'markets.js' /tmp/markets && curl -fsSL "${url%/}/feeds/history.json?release=$GITHUB_SHA" -o /tmp/history && grep -q 'portfolio' /tmp/history; then
               echo "Published $url"
               exit 0
             fi

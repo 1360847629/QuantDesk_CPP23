@@ -8,6 +8,7 @@ with sync_playwright() as pw:
     page.on("pageerror",lambda err:print(err))
     page.goto(base,wait_until="domcontentloaded")
     page.get_by_text("Analysis complete",exact=False).first.wait_for(timeout=20000)
+    assert page.get_by_role("link",name="Markets & risk",exact=True).is_visible()
     page.get_by_role("link",name="Market analytics").click()
     page.locator("strong").first.wait_for()
     assert "Coinbase" in page.locator("#status").inner_text()
