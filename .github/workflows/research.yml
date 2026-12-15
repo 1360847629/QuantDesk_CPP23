@@ -74,12 +74,20 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Build and start the development container
+      - name: Build Codespaces image and copy a clean checkout
         run: |
-          npm install --prefix "$RUNNER_TEMP/cli" @devcontainers/cli@0.80.0
-          echo "$RUNNER_TEMP/cli/node_modules/.bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/cli/node_modules/.bin/devcontainer" up --workspace-folder .
-      - name: Verify service persistence and repeat launch
+          docker build -t quantdesk-dev .devcontainer
+          docker run -d --name lab -u vscode -w /home/vscode -v "$PWD:/source:ro" quantdesk-dev sleep infinity
+          docker exec lab bash -c 'mkdir project && cp -R /source/. project/'
+      - name: Run configured lifecycle hooks as the workspace user
         run: |
-          devcontainer exec --workspace-folder . research/.venv/bin/python .devcontainer/smoke.py
-          devcontainer exec --workspace-folder . bash .devcontainer/launch.sh
+          set -euo pipefail
+          run_hook() {
+            local command
+            command=$(jq -er --arg key "$1" '.[$key]' .devcontainer/devcontainer.json)
+            docker exec -w /home/vscode/project lab bash -c "$command"
+          }
+          run_hook postCreateCommand
+          run_hook postStartCommand
+          docker exec -w /home/vscode/project lab research/.venv/bin/python .devcontainer/smoke.py
+          run_hook postStartCommand
