@@ -1,0 +1,8 @@
+{
+  "name": "QuantDesk paper account check",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "secrets": {
+    "QD_PAPER_KEY_ID": {"description": "Alpaca Paper Trading API Key ID only"},
+    "QD_PAPER_SECRET_KEY": {"description": "Alpaca Paper Trading Secret Key only"}
+  }
+}
