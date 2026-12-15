@@ -115,5 +115,32 @@ html=html[:html.index(' }catch(e)')]+"""}
 $('form').onsubmit=e=>{e.preventDefault();recalculate()}
 $('form').oninput=()=>{version++;clearResults();$('#status').textContent='Inputs changed · Calculate to refresh'}
 """+html[html.index('for(const key of Object.keys(models))'):]
-html=html[:html.index('<footer>')]+"""<footer>Market snapshots update with the daily cloud build. Calculations and Excel exports run in your browser. <a href="./api/analytics.json">Cloud results JSON</a> · <a href="./markets.html">Markets &amp; risk</a></footer>"""+html[html.index('</footer>')+9:]
+html=html[:html.index('<footer>')]+"""<footer>Market snapshots update with the daily cloud build. Calculations and Excel exports run in your browser. <a href="./api/analytics.json">Cloud results JSON</a> · <a href="./guide.html">Documentation</a> · <a href="./markets.html">Markets &amp; risk</a></footer>"""+html[html.index('</footer>')+9:]
 (dist/'analytics.html').write_text(html)
+
+# Publish only reviewed manuals and the generated interface definition.
+import markdown
+from html import escape
+schema=app.openapi()
+(api/'openapi.json').write_text(json.dumps(schema,indent=2))
+manuals={'guide.html':lab/'README.md','windows.html':lab/'WINDOWS_WSL.md',
+         'cloud.html':lab/'CODESPACES.md','terminal.html':lab.parent/'README.md'}
+for name,source in manuals.items():
+    body=markdown.markdown(source.read_text(),extensions=['fenced_code','tables','toc','sane_lists'])
+    for target,path in manuals.items():
+        relative=path.relative_to(lab.parent if source.parent==lab.parent else lab)
+        body=body.replace('href="'+str(relative)+'"','href="'+target+'"')
+    title=escape(source.read_text().splitlines()[0].lstrip('# '))
+    routes=''.join(f'<li><code>{method.upper()} {path}</code> · {escape(op.get("summary",""))}</li>'
+        for path,ops in schema['paths'].items() for method,op in ops.items())
+    (dist/name).write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} | QuantDesk</title>
+<style>body{{background:#09121e;color:#d8e4ef;font:17px/1.65 system-ui;max-width:880px;margin:auto;padding:24px;overflow-wrap:anywhere}}
+a{{color:#68e8cd}}nav{{display:flex;flex-wrap:wrap;gap:8px 22px}}h1,h2{{line-height:1.2;margin-top:1.6em;color:white}}
+pre,aside{{padding:16px;background:#112337;border-radius:8px;overflow:auto}}code{{color:#ffdb98}}table{{display:block;overflow:auto}}td,th{{padding:8px;border-bottom:1px solid #304558}}</style>
+<nav><a href="./">QuantDesk</a><a href="analytics.html">Calculators</a><a href="markets.html">Markets &amp; risk</a>
+<a href="guide.html">Models &amp; API</a><a href="terminal.html">Terminal</a><a href="windows.html">Windows</a><a href="cloud.html">Codespaces</a></nav>
+<p>Developer documentation · Commands and server endpoints below use your own backend. The public dashboard runs in your browser.</p>
+<aside><a href="api/analytics.json">Analytics snapshot</a> · <a href="api/model-data.json">Model inputs</a> · <a href="api/openapi.json">OpenAPI schema</a>
+<details><summary>Local FastAPI routes</summary><ul>{routes}</ul></details></aside>
+<main>{body}</main></html>""")
