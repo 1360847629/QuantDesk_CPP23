@@ -128,7 +128,7 @@ manuals={'guide.html':lab/'README.md','windows.html':lab/'WINDOWS_WSL.md',
 for name,source in manuals.items():
     body=markdown.markdown(source.read_text(),extensions=['fenced_code','tables','toc','sane_lists'])
     for target,path in manuals.items():
-        relative=path.relative_to(lab.parent if source.parent==lab.parent else lab)
+        relative=path.relative_to(source.parent,walk_up=True)
         body=body.replace('href="'+str(relative)+'"','href="'+target+'"')
     title=escape(source.read_text().splitlines()[0].lstrip('# '))
     routes=''.join(f'<li><code>{method.upper()} {path}</code> · {escape(op.get("summary",""))}</li>'
