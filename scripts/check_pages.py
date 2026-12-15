@@ -21,7 +21,7 @@ with sync_playwright() as pw:
             assert "Recorded" in page.locator("#status").inner_text()
     page.set_viewport_size({"width":390,"height":844})
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-    page.get_by_role("link",name="Backtest terminal").click()
+    page.locator("header").get_by_role("link",name="Backtest terminal",exact=True).click()
     page.locator("#run").wait_for()
     print("Verified public backtest, analytics, 90 daily entries and mobile layout")
     browser.close()
