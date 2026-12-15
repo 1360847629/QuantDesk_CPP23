@@ -50,6 +50,8 @@ def quotes():
 
 def performance(history):
     series=[dec(v) for v in history["equity"] if v is not None]
+    while series and series[0]==0:
+        series.pop(0)
     if len(series)<2 or min(series)<=0:
         raise ValueError("Insufficient history")
     peak=series[0]

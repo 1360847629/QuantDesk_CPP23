@@ -60,8 +60,18 @@ class Tests(unittest.TestCase):
             c.execute(self.ticket,str(uuid4()),enabled=True,read=self.read,write=output)
             self.assertEqual(output.call_args.kwargs["method"],method)
 
+    def test_mock_sides(self):
+        transport=Mock()
+        for side in ("buy","sell"):
+            self.ticket["side"]=side
+            self.positions=[dict(symbol="SPY",qty=2,market_value="1000")]
+            uid=str(uuid4())
+            c.execute(self.ticket,uid,enabled=True,read=self.read,write=transport)
+            transport.assert_called_with("/v2/orders",method="POST",payload=dict(qty="2",
+                limit_price="500.00",symbol="SPY",side=side,type="limit",time_in_force="day",client_order_id=uid))
+
     def test_research(self):
-        n,dd,s=c.performance(dict(equity=[100,110,99]))
+        n,dd,s=c.performance(dict(equity=[0,100,110,99]))
         self.assertAlmostEqual(dd,-10)
         self.assertAlmostEqual(s,0)
         self.assertIsNone(c.performance(dict(equity=[100,100,100]))[2])

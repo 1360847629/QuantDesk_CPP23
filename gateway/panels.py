@@ -25,7 +25,7 @@ def research(positions,account,table,money):
         loss=c.dec(account["last_equity"])-c.dec(account["equity"])
         return table(["Gross","Reserved buys","Buy headroom","Loss budget left","Working orders"],
             [(money(gross),money(reserve),money(max(0,room) if loss<100 else 0),
-              money(max(0,100-loss)),len(working))],"")
+              money(min(100,max(0,100-loss))),len(working))],"")
 
     def stats():
         hist=c.request("/v2/account/portfolio/history?period=1Y&timeframe=1D")
