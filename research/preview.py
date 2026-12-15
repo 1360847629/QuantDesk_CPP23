@@ -8,7 +8,7 @@ def write_preview(records):
     begin=html.index(" const res=await fetch")
     end=html.index(" for(const [key,n]",begin)
     html=html[:begin]+"""
- const {metrics,line,source,axis}=snapshots[mode]
+ const {metrics,line,source,axis,ledger}=snapshots[mode]
  $('#status').textContent='Recorded · '+source
  """+html[end:]
     html=html.replace("const models={","const snapshots="+json.dumps(records,allow_nan=False)+";\nconst models={")
@@ -19,9 +19,9 @@ def write_preview(records):
 }""")
     html=html.replace('<a href="/terminal/">Backtest terminal</a>',
         '<a href="https://github.com/1360847629/QuantDesk_CPP23/tree/research/quantdesk-lab">Source on GitHub</a>')
-    html=html.replace("select('Bonds')","select('Allocation')")
-    html=html.replace("SIMULATION ONLY","READ-ONLY PREVIEW")
-    html=html[:html.index("<footer>")]+"<footer>Recorded simulation results · Inspect each chart with the slider. Run the full application to change inputs.</footer>"+html[html.index("</footer>")+9:]
+    html=html.replace("select('BTC')","select('Allocation')")
+    html=html.replace("MARKET ANALYTICS","READ-ONLY PREVIEW")
+    html=html[:html.index("<footer>")]+"<footer>Recorded analytics · Inspect each chart with the slider. Run the full application to change inputs.</footer>"+html[html.index("</footer>")+9:]
     target=Path("QuantDesk-preview.html").resolve()
     target.write_text(html)
     return target

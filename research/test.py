@@ -12,6 +12,8 @@ from playwright.sync_api import sync_playwright
 import app
 import models as m
 import qd
+import market
+import json
 
 bond = qd.fixed(.05,.05,10)
 assert abs(bond["Price"]-100)<1e-9
@@ -48,6 +50,21 @@ costs,progress=m.participation([100,102],[100,0],20,10,0,0,0)
 assert progress==[0,50,50] and costs["Opportunity cost"]==20
 assert abs(costs["Shortfall bp"]-100)<1e-8
 client=TestClient(app.app)
+data={"mode":"History","values":["10","5","1","10","3"]}
+bars=[[i*market.DAY,0,0,100,100+(i==5)*20,1] for i in range(16)]
+ref=[[i*market.DAY,0,0,100,100,1] for i in range(16)]
+bars[0][4]=101
+bars[6][4]=95
+def fixture(req,timeout):
+    return io.BytesIO(json.dumps((bars if "BTC" in req.full_url else ref)[::-1]).encode())
+with patch("market.urlopen",side_effect=fixture):
+    sample=client.post("/calculate",json=data).json()
+    first=sample["ledger"][0]
+    assert len(sample["ledger"])==10 and first[6]==-1
+    assert abs(first[7]-250)<1e-7 and abs(first[8]-25.675)<1e-7
+    assert load_workbook(io.BytesIO(client.post("/excel",json=data).content))["Daily replay"].max_row==11
+with patch("market.urlopen",side_effect=OSError()):
+    assert client.post("/calculate",json=data).status_code==502
 payload={"mode":"Bonds","values":["5","5","10"]}
 assert client.get("/api/health").status_code==200
 assert client.post("/api/backtest",json={"asset":"unknown"}).status_code==400
@@ -82,10 +99,16 @@ try:
         assert demo.value.ok and demo.value.json()["rows"]>0
         page.wait_for_function("document.getElementById('status').textContent.includes('Analysis complete')")
         page.get_by_role("link",name="Analytics lab").click()
+        page.get_by_role("button",name="Bonds",exact=True).click()
         page.wait_for_selector("strong")
+        page.route("**/calculate",lambda route:route.fulfill(json=sample))
+        page.get_by_role("button",name="Pairs",exact=True).click()
+        page.locator("summary").click()
+        assert page.locator("tbody tr").count()==10
+        page.unroute("**/calculate")
         records={}
         for mode in ["Allocation","POV","Options","Curve","Pairs","Risk","Execution","Bonds"]:
-            page.get_by_role("button",name=mode,exact=True).click()
+            page.get_by_role("button",name="Custom pairs" if mode=="Pairs" else mode,exact=True).click()
             page.wait_for_selector("strong")
             assert page.locator("polyline").get_attribute("points")
             page.locator("#scrub").press("Home")
@@ -109,7 +132,7 @@ try:
         preview=write_preview(records)
         page.goto(preview.as_uri())
         for desk in records:
-            page.get_by_role("button",name=desk,exact=True).click()
+            page.get_by_role("button",name="Custom pairs" if desk=="Pairs" else desk,exact=True).click()
             page.wait_for_selector("strong")
             assert "Recorded" in page.locator("#status").inner_text()
         browser.close()

@@ -47,7 +47,7 @@ jobs:
           python - <<'PY'
           from app import calculate
           failed = []
-          for mode,values in [('Treasury',['2024']),('BTC',[])]:
+          for mode,values in [('Treasury',['2024']),('BTC',[]),('History',['90','20','1.5','10','3'])]:
               try:
                   print(calculate(dict(mode=mode,values=values))['source'])
               except Exception as error:

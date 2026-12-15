@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, Response
 from openpyxl import Workbook
 import lab_pb2_grpc as rpc
 import models as m
+import market
 import qd
 
 from fastapi import Request as HttpRequest
@@ -29,7 +30,7 @@ app.mount("/terminal", StaticFiles(directory=engine.ROOT / "web", html=True), na
 
 
 class Calculation(BaseModel):
-    mode: Literal["Bonds","Options","Curve","Treasury","BTC","Risk","Pairs","Execution","Allocation","POV"]
+    mode: Literal["Bonds","Options","Curve","Treasury","BTC","Risk","Pairs","Execution","Allocation","POV","History"]
     values: list[str | float] = Field(default_factory=list, max_length=8)
 
 
@@ -64,7 +65,7 @@ def home():
 def calculate(data):
     mode = data["mode"]
     values = data.get("values",[])
-    source = "Illustrative / user input"
+    source = "Model inputs"
     axis = "Model output"
     def number(x):
         n = float(x)
@@ -73,6 +74,10 @@ def calculate(data):
         return n
     def vector(x):
         return [number(v) for v in str(x).split(",")]
+    if mode=="History":
+        if len(values)!=5:
+            raise ValueError("Expected days, window, z threshold, fee and slippage")
+        return dict(mode=mode,inputs=values,**market.replay(*map(number,values)))
     if mode=="BTC":
         req = Request("https://api.exchange.coinbase.com/products/BTC-USD/ticker",
                       headers={"User-Agent":"QuantDeskResearch/2"})
@@ -118,7 +123,7 @@ def calculate(data):
         metrics = qd.european(s,k,t,r/100,v/100,bool(call),p)
         line = [max(0,(1 if call else -1)*(s*i/100-k))-p for i in range(50,151)]
         axis = "Expiry PnL · 50–150% of spot"
-        source += " · simulated MC"
+        source += " · Monte Carlo estimate"
     elif mode=="Risk":
         metrics,line = m.portfolio(vector(values[0]),vector(values[1]),*map(number,values[2:]))
         axis = "Portfolio returns (%) · input order"
@@ -140,7 +145,7 @@ def calculate(data):
         source = "Simulated buy · volume participation"
     elif mode=="Pairs":
         metrics,line = m.pairs(*map(vector,values))
-        source = "Simulated · user inputs"
+        source = "Custom price series · hypothetical fills"
         axis = "Cumulative gross PnL · after warmup"
     else:
         raise ValueError("Unknown model")
@@ -173,6 +178,12 @@ def excel(data: Calculation):
     ws.append(["Index",out["axis"]])
     for i,x in enumerate(out["line"]):
         ws.append([i,x])
+    if "ledger" in out:
+        tape = wb.create_sheet("Daily replay")
+        tape.append(["Date UTC","BTC open","BTC close","ETH open","ETH close",
+                     "Previous z","BTC side","Gross USD","Costs USD","Equity USD"])
+        for row in out["ledger"]:
+            tape.append(row)
     buf = io.BytesIO()
     wb.save(buf)
     return Response(buf.getvalue(),media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

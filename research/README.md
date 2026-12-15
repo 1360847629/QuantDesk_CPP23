@@ -146,3 +146,21 @@ After running test.py from research, open QuantDesk-preview.html offline for
 a read-only demonstration. CI packages it and a screenshot as quantdesk-preview.
 All values come from example inputs. Market feed tabs and writable fields
 are excluded from this portable version.
+
+## Coinbase pairs backtest
+
+The connected dashboard opens on the BTC ticker. Select Pairs (API mode History)
+for historical BTC-USD and ETH-USD daily candles. Custom pairs retains the original
+Pairs API. Both execution paths are hypothetical. The market feed uses public
+Coinbase Exchange candles and discards the current UTC day. Missing dates in the
+aligned window stop the calculation. The last available date is shown explicitly.
+
+Inputs in order are replay days, lookback, entry z-score, fee bp and slippage bp.
+Standardize yesterday's closing log price ratio against the preceding lookback
+window using sample standard deviation. A high signal shorts BTC and buys ETH.
+Reverse both legs for a low signal. With zero deviation stay flat. At the next
+open allocate half the current equity to each leg, then close at the daily close.
+Apply both costs to entry and exit notional. This idealizes fills at candle
+boundaries, including signal latency, and assumes short availability with no
+funding, borrow or liquidation costs. Initial equity is USD 10,000. The ledger
+includes every replay day. Excel downloads recalculate using the latest feed.
