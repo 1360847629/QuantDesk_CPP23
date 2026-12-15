@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.so
+bench
+lab_pb2*.py
+
+stream
+stream.tmp
+QuantDesk-preview.html
+allocation.png

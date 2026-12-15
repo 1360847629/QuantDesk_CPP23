@@ -1,0 +1,145 @@
+name: Research verification
+on:
+  push:
+    branches: [research/quantdesk-lab]
+  pull_request:
+    branches: [quantdesk-v2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: make demo && python3 tests/test_engine.py && python3 tests/test_api.py && node --check web/app.js
+      - run: |
+          cd research
+          bash build.sh
+          python -m pip install playwright httpx
+          python -m playwright install chromium
+          python test.py
+          ./bench
+          python test_markets.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: quantdesk-preview
+          path: |
+            research/QuantDesk-preview.html
+            research/allocation.png
+          if-no-files-found: error
+      - name: Check unified launcher
+        run: |
+          bash start.sh > /tmp/quantdesk.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true; cat /tmp/quantdesk.log' EXIT
+          for i in {1..90}; do
+            kill -0 "$pid"
+            if curl -fs http://127.0.0.1:8010/api/health; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Probe public market feeds
+        continue-on-error: true
+        working-directory: research
+        run: |
+          python - <<'PY'
+          from app import calculate
+          failed = []
+          for mode,values in [('Treasury',['2024']),('BTC',[]),('History',['90','20','1.5','10','3'])]:
+              try:
+                  print(calculate(dict(mode=mode,values=values))['source'])
+              except Exception as error:
+                  print(mode,error)
+                  failed.append(mode)
+          assert not failed, failed
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: quantdesk-research-source
+          path: |
+            start.sh
+            Makefile
+            data/crypto.csv
+            web/
+            scripts/generate.py
+            src/engine.cpp
+            src/*.hpp
+            research/*.py
+            research/*.cpp
+            research/*.proto
+            research/*.html
+            research/*.js
+            research/*.sh
+            research/*.md
+          retention-days: 7
+
+  codespaces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build Codespaces image and copy a clean checkout
+        run: |
+          docker build -t quantdesk-dev .devcontainer
+          docker run -d --name lab -u vscode -w /home/vscode -v "$PWD:/source:ro" quantdesk-dev sleep infinity
+          docker exec lab bash -c 'mkdir project && cp -R /source/. project/'
+      - name: Run configured lifecycle hooks as the workspace user
+        run: |
+          set -euo pipefail
+          run_hook() {
+            local command
+            command=$(jq -er --arg key "$1" '.[$key]' .devcontainer/devcontainer.json)
+            docker exec -w /home/vscode/project lab bash -c "$command"
+          }
+          run_hook postCreateCommand
+          run_hook postStartCommand
+          docker exec -w /home/vscode/project lab research/.venv/bin/python .devcontainer/smoke.py
+          run_hook postStartCommand
+
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          cd research
+          python -m pip install websockets
+          python check_sources.py
+          bash build.sh
+          node test_depth.js
+          python -m pip install playwright
+          python -m playwright install chromium
+          python -m uvicorn app:app --port 8081 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry-connrefused --retry 6 http://127.0.0.1:8081/markets.html >/dev/null
+          python verify_markets.py http://127.0.0.1:8081/
+
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          cd research
+          sudo apt-get update -qq
+          sudo apt-get install -y libboost-dev nlohmann-json3-dev libssl-dev
+          bash build.sh
+          python availability.py
+          python test_stream.py
+          python -m uvicorn app:app --port 8077 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry-connrefused --retry 6 http://127.0.0.1:8077/markets.html >/dev/null
+          python test_bridge.py
+          python markets.py /tmp/feeds
+          python refresh.py build /tmp/feeds

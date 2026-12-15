@@ -1,0 +1,32 @@
+{
+  "name": "QuantDesk • Python + C++23",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "remoteUser": "vscode",
+  "postCreateCommand": "bash start.sh --build-only",
+  "postStartCommand": "bash .devcontainer/launch.sh",
+  "waitFor": "postStartCommand",
+  "forwardPorts": [
+    8010
+  ],
+  "portsAttributes": {
+    "8010": {
+      "label": "QuantDesk • Analytics lab",
+      "onAutoForward": "openBrowser"
+    },
+    "50051": {
+      "onAutoForward": "ignore"
+    }
+  },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "${workspaceFolder}/research/.venv/bin/python"
+      }
+    }
+  }
+}

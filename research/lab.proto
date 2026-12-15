@@ -1,0 +1,6 @@
+syntax = "proto3";
+package research;
+import "google/protobuf/struct.proto";
+service Lab {
+  rpc Calculate(google.protobuf.Struct) returns (google.protobuf.Struct);
+}
