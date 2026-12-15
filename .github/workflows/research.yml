@@ -1,0 +1,25 @@
+name: Research verification
+on:
+  push:
+    branches: [research/quantdesk-lab]
+  pull_request:
+    branches: [quantdesk-v2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make demo && python3 tests/test_engine.py && python3 tests/test_api.py && node --check web/app.js
+      - if: hashFiles('research/test.py') != ''
+        run: |
+          cd research
+          bash build.sh
+          python -m pip install playwright httpx
+          python -m playwright install chromium
+          python test.py
+          ./bench
