@@ -17,6 +17,14 @@ with sync_playwright() as pw:
     click('Portfolio')
     page.wait_for_selector('table')
     assert page.locator('table').count()==2
+    click('Factors')
+    page.wait_for_selector('tbody tr')
+    assert page.locator('tbody tr').count()==6
+    page.locator('select').select_option(label='AAPL')
+    click('US options')
+    page.wait_for_selector('tbody tr')
+    assert page.locator('select').count()==2
+    assert page.locator('select').first.locator('option').count()>=2
     click('Macro')
     page.wait_for_selector('canvas')
     for s in ['GDP','CPIAUCSL','UNRATE','FEDFUNDS']:
@@ -30,5 +38,5 @@ with sync_playwright() as pw:
     page.set_viewport_size(dict(width=390,height=844))
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert not errors,errors
-    print('VALIDATED seven market views, equity selectors, depth and mobile layout')
+    print('VALIDATED nine market views, equity selectors, depth and mobile layout')
     browser.close()

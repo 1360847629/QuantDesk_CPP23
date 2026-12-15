@@ -8,7 +8,7 @@ Run from the repository root on Ubuntu 24.04 or Windows with Ubuntu 24.04 in WSL
 Use Python 3.11+, GCC 13+ and an internet connection for dependency installation.
 
 ```sh
-sudo apt install build-essential python3-dev python3-venv
+sudo apt install build-essential libboost-dev nlohmann-json3-dev libssl-dev python3-dev python3-venv
 bash start.sh
 ```
 
@@ -218,3 +218,33 @@ Benchmarks report two-thread throughput and insert-plus-cross latency from a
 synthetic workload on a shared host. Run python test_markets.py and node test_depth.js
 from research after building. For live verification use python verify_markets.py
 http://127.0.0.1:8010/ with Playwright and Chromium installed.
+
+## Extended analytics and validation
+
+- Factors fits daily excess returns to Mkt-RF, SMB, HML, RMW, CMA and Mom by least squares.
+  [Kenneth French data](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
+  are converted from percent, including daily RF. Each common pair of closes must be consecutive
+  in the factor calendar. The trailing 756 observations (minimum 252) end at the latest common
+  date. Alpha is intercept times 252 in percentage points. Signed contributions are exposure
+  times covariance of the factor with excess return divided by total variance. Adding residual
+  variance share reconciles to 100%. This descriptive regression uses revised data, separate
+  from the strategy evaluation. The highlighted end date can precede the last equity price.
+- US options uses [Cboe Options symbol data](https://www.cboe.com/us/options/market_statistics/symbol_data/)
+  for unexpired reported series on seven stocks and two ETFs. Quotes in USD per share, volume
+  in contracts. Zero and missing quotes appear as dashes. The UTC timestamp is retrieval time.
+  It cannot establish quote age. A missing strike is not evidence of zero trading.
+- C++23 stream.cpp opens a TLS-verified Coinbase Exchange connection. build.sh compiles it when
+  Boost, OpenSSL and nlohmann-json headers are installed. Rebuild the development container after
+  updating. The private Depth tab uses /native/BTC or /native/ETH when the binary is available.
+  Each viewer owns a fresh process and book, with stale disconnect and automatic resubscription.
+  GitHub Pages uses the browser feed. No native orders or credentials go to an exchange.
+- qd.Matcher.limit accepts GTC, IOC, FOK and POST. market cancels unfilled quantity. A crossing
+  POST raises ValueError. FOK prechecks visible size. cancel returns canceled lots. amend takes
+  a new remaining quantity. A same-price decrease keeps priority. Repricing or increasing size
+  rejoins the queue at the back. Use remaining(id) for open lots. IDs increase for new orders.
+  One owner per book. No external routing or account model.
+- refresh.py checks the source windows, instrument coverage and factor reconciliation before
+  deployment. The public manifest records run ID, attempt, trigger and SHA-256 digests.
+  Verification fetches the public JSON after deployment and compares all three byte hashes.
+  Retrieval times differ from economic observation dates. A failed build leaves older files
+  visible. Check the timestamp before use.

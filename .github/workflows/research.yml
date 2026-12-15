@@ -136,3 +136,10 @@ jobs:
           bash build.sh
           python availability.py
           python test_stream.py
+          python -m uvicorn app:app --port 8077 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry-connrefused --retry 6 http://127.0.0.1:8077/markets.html >/dev/null
+          python test_bridge.py
+          python markets.py /tmp/feeds
+          python refresh.py build /tmp/feeds

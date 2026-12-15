@@ -1,5 +1,6 @@
 """Read-only market adapters. No keys, broker or order submission."""
 import csv
+import advanced
 import io
 import json
 import math
@@ -204,6 +205,10 @@ def archive():
     output=dict(asof=now(),errors=errors,macro={k:values[k] for k in MACRO if k in values})
     if 'SPY' in stocks and len(stocks)>=2:
         output['portfolio']=portfolio(stocks)
+        try:
+            output['factors']=advanced.attribution(stocks)
+        except Exception as ex:
+            errors.append('French factors unavailable ('+type(ex).__name__+')')
         output['walk']={}
         for k,v in stocks.items():
             dates=sorted(v.keys() & stocks['SPY'].keys())
@@ -213,7 +218,7 @@ def archive():
 
 
 def capture():
-    jobs=[('options',options,[])]
+    jobs=[('options',options,[]),('listed',advanced.listed,[])]
     for s in ('BTC','ETH'):
         jobs.extend([(s+'book',book,[s]),(s+'tape',tape,[s])])
     items,errors=collect(jobs)
@@ -227,7 +232,22 @@ def demo():
     matches=[]
     for i,(side,p,q) in enumerate(orders,1):
         matches.extend(engine.limit(side,i,p,q))
-    return dict(bench=qd.measure(),matches=matches,orders=orders)
+    trace=[]
+    def record(action,qty,ids):
+        trace.append([action,qty,', '.join(f'{i} × {engine.remaining(i)}' for i in ids if engine.remaining(i)) or 'Empty'])
+    ids=[1,5,6]
+    record('Initial residual ask',0,ids)
+    engine.limit(False,5,10002,4,'POST')
+    record('Post 4 lots at 10002',0,ids)
+    engine.amend(1,10002,5)
+    ids=[5,1,6]
+    record('Increase order 1 to 5 · loses priority',0,ids)
+    record('FOK buy 10 · insufficient liquidity',sum(x[3] for x in engine.limit(True,6,10002,10,'FOK')),ids)
+    record('Market buy 3',sum(x[3] for x in engine.market(True,7,3)),ids)
+    engine.cancel(5)
+    record('Cancel remaining lot of order 5',0,ids)
+    record('IOC buy 7 · cancel residual',sum(x[3] for x in engine.limit(True,8,10002,7,'IOC')),ids)
+    return dict(bench=qd.measure(),matches=matches,orders=orders,trace=trace,asof=now())
 
 
 if __name__=='__main__':

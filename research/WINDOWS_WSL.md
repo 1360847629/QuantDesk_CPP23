@@ -38,7 +38,7 @@ If VERSION shows 1, back up your Linux work first. Close Ubuntu and run `wsl --s
 cd ~
 cat /etc/os-release
 sudo apt update
-sudo apt install -y build-essential python3-dev python3-venv git curl ca-certificates
+sudo apt install -y build-essential libboost-dev nlohmann-json3-dev libssl-dev python3-dev python3-venv git curl ca-certificates
 python3 --version
 g++ --version
 ```

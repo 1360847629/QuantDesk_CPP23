@@ -1,6 +1,6 @@
 'use strict'
 const $=s=>document.querySelector(s), panel=$('section'), controls=$('#controls')
-const modes={'Walk-forward':'Out-of-sample performance','Portfolio':'Portfolio risk & stress','Macro':'US economic indicators','Depth':'Coinbase · Level 2','Trades':'Coinbase · Trade tape','Chain':'Options chain','Matching':'Execution engineering'}
+const modes={'Walk-forward':'Out-of-sample performance','Portfolio':'Portfolio risk & stress','Factors':'Six-factor attribution','Macro':'US economic indicators','Depth':'Coinbase · Level 2','Trades':'Coinbase · Trade tape','US options':'US stock & ETF options','Chain':'Bitcoin options','Matching':'Execution engineering'}
 let active,token=0,cleanup=()=>{},figureUpdate=()=>{}
 function add(parent,tag,text,css){
  const x=document.createElement(tag)
@@ -99,6 +99,51 @@ function macro(data){
  }
  show(select('Series',Object.keys(data.macro),show).value)
 }
+function factors(data){
+ const f=data.factors
+ const show=k=>{
+  panel.replaceChildren()
+  const {loadings,...summary}=f.results[k]
+  add(panel,'p',f.start+' – '+f.end+' · '+f.count+' aligned daily returns · Kenneth French Data Library · '+Object.keys(f.results).slice(1).join(' / '))
+  cards(summary)
+  const labels=['Market excess','Size','Value','Profitability','Investment','Momentum']
+  const box=table('Variance attribution',['Factor','Style','Exposure β','Variance share %'],loadings.map(([key,b,s],i)=>[key,labels[i],b.toFixed(4),s.toFixed(2)]))
+  for(const row of box.querySelectorAll('tbody tr')){
+   const cell=row.cells[3],v=Number(cell.textContent)
+   cell.style.background='linear-gradient(to right,'+(v<0?'#652e42':'#144c49')+' '+Math.min(100,Math.abs(v))+'%,transparent 0)'
+  }
+  add(panel,'p','OLS on excess returns. Alpha is annualized arithmetically. Shares include cross-factor covariance and can be negative. Factor shares plus residual sum to 100% before rounding.')
+  add(panel,'a','Kenneth French Data Library ↗').href='https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html'
+ }
+ show(select('Portfolio',Object.keys(f.results),show).value)
+}
+function listed(data){
+ const {stamp,chains}=data.listed
+ const symbol=select('Underlying',Object.keys(chains),populate)
+ const expiry=select('Expiration',[],show)
+ function populate(){
+  const rows=chains[symbol.value]
+  expiry.replaceChildren()
+  for(const d of new Set(rows.map(r=>r[0])))add(expiry,'option',d)
+  show()
+ }
+ function show(){
+  panel.replaceChildren()
+  const rows=chains[symbol.value].filter(r=>r[0]===expiry.value)
+  add(panel,'p','Cboe Options · retrieved '+stamp+' · Reported series only. Quotes may be delayed or missing. This is a venue snapshot, not consolidated NBBO.')
+  const strikes=new Map()
+  for(const [,strike,side,bid,ask,last,vol] of rows){
+   if(!strikes.has(strike))strikes.set(strike,{C:[null,null,null,null],P:[null,null,null,null]})
+   strikes.get(strike)[side]=[bid,ask,last,vol]
+  }
+  const volume=side=>rows.filter(r=>r[2]===side).reduce((a,r)=>a+r[6],0)
+  cards({'Strikes':strikes.size,'Call volume':volume('C'),'Put volume':volume('P')})
+  table(symbol.value+' · '+expiry.value+' · USD',['Call bid','Call ask','Call last','Call vol','Strike','Put bid','Put ask','Put last','Put vol'],
+        Array.from(strikes,([strike,q])=>[...q.C,strike,...q.P]))
+  add(panel,'a','Cboe symbol data ↗').href='https://www.cboe.com/us/options/market_statistics/symbol_data/'
+ }
+ populate()
+}
 function options(data){
  const chain=data.options
  const show=d=>{
@@ -114,6 +159,7 @@ function matching(d){
  add(panel,'p','Measured on the build host. Two C++ workers, independent books, 100,000 insert-and-cross pairs. Timings include clock overhead. No network latency.')
  table('Synthetic limit orders · price-time priority',['Order','Side','Price ticks','Lots'],d.orders.map(([buy,p,q],i)=>[i+1,buy?'Buy':'Sell',p,q]))
  table('Matched at the resting price',['Maker ID','Taker ID','Ticks','Lots'],d.matches)
+ table('Order lifecycle · synthetic replay',['Instruction','Filled lots','Queue · ID × remaining lots'],d.trace)
 }
 function stream(data,depth){
  let socket,timer,retry,generation=0
@@ -145,14 +191,22 @@ function stream(data,depth){
   if(saved)draw(depth?saved.rows:saved,'Recorded · '+(depth?saved.stamp:saved[0][0]))
   else status.textContent='Waiting for exchange data'
   const book=new Depth(),trades=[]
+  const native=depth && document.body.hasAttribute('data-native')
+  let nativeRows
   let dirty=false,last=Date.now(),stamp='',connected=false
-  socket=new WebSocket('wss://ws-feed.exchange.coinbase.com')
+  socket=new WebSocket(native?(location.protocol==='https:'?'wss://':'ws://')+location.host+'/native/'+symbol:'wss://ws-feed.exchange.coinbase.com')
   const ws=socket
-  ws.onopen=()=>ws.send(JSON.stringify({type:'subscribe',product_ids:[product],channels:[depth?'level2_batch':'matches']}))
+  if(!native)ws.onopen=()=>ws.send(JSON.stringify({type:'subscribe',product_ids:[product],channels:[depth?'level2_batch':'matches']}))
   ws.onmessage=e=>{
    if(g!==generation)return
    try{
     const msg=JSON.parse(e.data)
+    if(native){
+     if(msg.product!==product||!msg.rows.length)throw Error('Invalid native data')
+     nativeRows=msg.rows
+     last=Date.now();stamp=msg.time||new Date(msg.received).toISOString();dirty=true
+     return
+    }
     if(msg.type==='error')throw Error(msg.message)
     if(msg.product_id!==product)return
     if(depth&&['snapshot','l2update'].includes(msg.type))book.apply(msg)
@@ -169,7 +223,7 @@ function stream(data,depth){
    if(!dirty)return
    try{
     const age=Date.now()-Date.parse(stamp)
-    draw(depth?book.top():trades,(age>=-3000&&age<15000?'Live':'Delayed')+' · Coinbase · '+stamp)
+    draw(native?nativeRows:depth?book.top():trades,(age>=-3000&&age<15000?'Live':'Delayed')+(native?' · C++23 / Coinbase · ':' · Coinbase · ')+stamp)
     connected=true;dirty=false
    }catch{ws.close()}
   },600)
@@ -188,7 +242,7 @@ async function openDesk(name){
  active=name;panel.replaceChildren();controls.replaceChildren()
  $('h1').textContent=modes[name]
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))
- const group=name==='Matching'?'engine':['Depth','Trades','Chain'].includes(name)?'exchange':'history'
+ const group=name==='Matching'?'engine':['Depth','Trades','Chain','US options'].includes(name)?'exchange':'history'
  $('#status').textContent='Loading…'
  try{
   const res=await fetch('./feeds/'+group+'.json',{cache:'no-cache'})
@@ -196,7 +250,8 @@ async function openDesk(name){
   const data=await res.json()
   if(id!==token)return
   $('#status').textContent=(data.asof?'Snapshot retrieved '+data.asof:'C++23 · measured benchmark')+' '+(data.errors||[]).join(' · ')
-  const render={'Walk-forward':walk,Portfolio:portfolio,Macro:macro,Chain:options,Matching:matching,Depth:d=>stream(d,true),Trades:d=>stream(d,false)}
+  if(data.asof && Date.now()-Date.parse(data.asof)>36*3600000)$('#status').textContent='STALE · '+$('#status').textContent
+  const render={'Walk-forward':walk,Portfolio:portfolio,Factors:factors,'US options':listed,Macro:macro,Chain:options,Matching:matching,Depth:d=>stream(d,true),Trades:d=>stream(d,false)}
   render[name](data)
  }catch{
   if(id!==token)return
@@ -207,3 +262,10 @@ async function openDesk(name){
 for(const name of Object.keys(modes))add($('nav'),'button',name).onclick=()=>openDesk(name)
 openDesk('Walk-forward')
 window.addEventListener('pagehide',()=>cleanup())
+window.addEventListener('pageshow',e=>{if(e.persisted)openDesk(active)})
+if(location.hostname.endsWith('github.io')){
+ fetch('./feeds/refresh.json',{cache:'no-store'}).then(r=>r.json()).then(r=>{
+  const age=Date.now()-Date.parse(r.checked)
+  $('#verified').textContent=(age>36*3600000?'Refresh overdue':'Build checks passed')+' · '+r.checked+' · '+r.trigger+' |'
+ }).catch(()=>{$('#verified').textContent='Refresh status unavailable |'})
+}
