@@ -46,7 +46,7 @@ jobs:
       - name: Build the public market analytics and verify both pages
         run: |
           (cd reviewed/research && bash build.sh)
-          python -m pip install playwright httpx XlsxWriter==3.2.5
+          python -m pip install Markdown==3.7 playwright httpx XlsxWriter==3.2.5
           npm install --prefix "$RUNNER_TEMP/js" --ignore-scripts --no-audit --no-fund pyodide@0.27.7
           mkdir -p dist/runtime
           cp "$RUNNER_TEMP"/js/node_modules/pyodide/{pyodide.js,pyodide.asm.js,pyodide.asm.wasm,pyodide-lock.json,python_stdlib.zip} dist/runtime/

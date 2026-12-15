@@ -78,4 +78,13 @@ with sync_playwright() as pw:
     page.locator("header").get_by_role("link",name="Backtest terminal",exact=True).click()
     page.locator("#run").wait_for()
     print("Verified public backtest, analytics, 90 daily entries and mobile layout")
+    page.goto(base)
+    page.get_by_role("link",name="Documentation",exact=True).click()
+    for destination in ["guide","windows","terminal","cloud"]:
+        assert page.goto(base+destination+".html").ok
+        assert page.locator("main h1").count()
+        assert not page.locator('a[href$=".md"]').count()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert "post" in page.request.get(base+"api/openapi.json").json()["paths"]["/calculate"]
+    print("Verified public documentation and OpenAPI schema")
     browser.close()
