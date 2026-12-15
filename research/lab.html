@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantDesk | Research lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09111d;color:#eef5ff;font:15px system-ui}
+header,nav,article,.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #233246;padding:20px 5%;justify-content:space-between}
+b{font-size:21px}span,small{color:#59e6c4}main{max-width:1340px;margin:auto;padding:3vw 5%}
+button,input{border:1px solid #314259;background:#111f31;color:inherit;border-radius:6px;padding:11px;font:inherit}
+button{cursor:pointer}button:hover,button.active,.primary{background:#59e6c4;color:#061c20}
+section{display:grid;grid-template-columns:minmax(240px,29%) 1fr;gap:20px}
+form,article,figure{background:#101c2c;padding:20px;border:1px solid #23354d;border-radius:10px;margin:0}
+label,input{display:block;width:100%;margin-bottom:14px}label,figcaption,footer{color:#a5bad1;font-size:13px}
+input{margin-top:6px;background:#091421;font:15px monospace}
+article{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));margin-bottom:18px}
+strong{display:block;font:21px monospace;margin-top:8px;overflow-wrap:anywhere}
+.top{justify-content:space-between}svg{width:100%;display:block}footer{margin-top:25px}
+a{color:#59e6c4}#status{color:#ffc67b}section>div{min-width:0}
+@media(max-width:740px){section{grid-template-columns:1fr}button{padding:8px}}
+</style>
+<header><b><span>Q</span> QuantDesk</b><small>RESEARCH LAB &nbsp; / &nbsp; LOCAL ONLY</small></header>
+<main><nav></nav><div class="top"><h1></h1><p id="status" role="status"></p></div>
+<section><form></form><div><article></article>
+<figure><figcaption></figcaption><svg viewBox="0 0 660 240" role="img" aria-label="Scenario series">
+<path d="M0 30H660M0 120H660M0 210H660" stroke="#30425a"/>
+<polyline stroke="#59e6c4" stroke-width="2" fill="none"/></svg><small id="range"></small></figure>
+</div></section><footer>Research only · No broker connection · <a href="/docs">REST API</a> · Excel recalculates with current inputs.</footer></main>
+<script>
+const $=s=>document.querySelector(s)
+const models={
+ Bonds:['Fixed income','Coupon %|Yield %|Years','5;5;10'],
+ Curve:['Par to zero curve','Par % · 1,2,3,5,7,10,20,30Y','4,4.1,4.2,4.3,4.35,4.4,4.6,4.7'],
+ Treasury:['US Treasury history','Observation year · latest complete date','2024'],
+ Options:['European options','Spot|Strike|Years|Rate %|Volatility %|Call 1 / Put 0|Premium','100;100;1;5;20;1;10.45058357'],
+ Risk:['Minimum variance','Returns A %|Returns B %|Confidence %|Shock A %|Shock B %','1,-3,2,1,-2,4,1;2,1,-1,1,-2,1,-1;95;-10;-5'],
+ Execution:['Execution analysis','Prices|Volumes|Buy size · demo book','100,100.02,100.05,100.01,99.97;10,20,40,10,30;650'],
+ Pairs:['Pairs simulation','Prices A|Prices B','100,101,100,99,100,104,102,100,98;99,99,99,99,99,99,99,99,99']
+}
+let mode,version=0
+function select(name){
+ mode=name
+ const [title,fields,seed]=models[name]
+ $('h1').textContent=title
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.textContent===name))
+ $('form').innerHTML=fields.split('|').map((field,i)=>'<label>'+field+'<input required value="'+seed.split(';')[i]+'"></label>').join('')+
+ '<button class="primary">Calculate</button> <button type="button" id="excel">Excel ↓</button>'
+ $('#excel').onclick=()=>request(true)
+ request(false)
+}
+async function request(exporting){
+ const id=++version
+ $('#status').textContent='Calculating…'
+ if(!exporting){$('article').replaceChildren();$('figure').hidden=true}
+ try{
+ const res=await fetch(exporting?'/excel':'/calculate',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({mode,values:Array.from(document.querySelectorAll('input'),i=>i.value)})})
+ if(!res.ok)throw Error((await res.json()).detail)
+ if(id!==version)return
+ if(exporting){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(await res.blob());a.download=mode+'.xlsx';a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ $('#status').textContent='Workbook created · recalculate to refresh';return
+ }
+ const {metrics,line,source,axis}=await res.json()
+ if(id!==version)return
+ $('#status').textContent=source
+ for(const [key,n] of Object.entries(metrics)){
+ const d=document.createElement('div'),v=document.createElement('strong')
+ d.textContent=key;v.textContent=n.toFixed(5);d.append(v);$('article').append(d)
+ }
+ const lo=Math.min(...line),hi=Math.max(...line)
+ $('figure').hidden=false
+ $('figcaption').textContent=axis
+ $('polyline').setAttribute('points',line.map((x,i)=>[660*i/(line.length-1),hi===lo?120:210-180*(x-lo)/(hi-lo)].join(',')).join(' '))
+ $('#range').textContent='MIN '+lo.toFixed(5)+'   /   MAX '+hi.toFixed(5)+'   /   N '+line.length
+ }catch(e){if(id===version)$('#status').textContent=e.message}
+}
+$('form').onsubmit=e=>{e.preventDefault();request(false)}
+$('form').oninput=()=>{version++;$('article').replaceChildren();$('figure').hidden=true;$('#status').textContent='Inputs changed'}
+for(const key of Object.keys(models)){
+ const b=document.createElement('button');b.textContent=key;b.onclick=()=>select(key);$('nav').append(b)
+}
+select('Bonds')
+</script></html>
