@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import re
 import sqlite3
-import sys
 import time
 from typing import Literal
 from uuid import UUID
@@ -134,6 +133,23 @@ def orders(identity=Depends(principal)):
             FROM orders WHERE owner=? AND account=? ORDER BY created DESC""",(owner,account))]
 
 
+@api.delete("/orders/{order_id}")
+def cancel(order_id: UUID, identity=Depends(principal)):
+    owner, account = trader(identity)
+    oid = str(order_id)
+    with transaction() as db:
+        row = db.execute("SELECT status FROM orders WHERE id=? AND owner=? AND account=?",
+                         (oid,owner,account)).fetchone()
+        if not row:
+            raise HTTPException(404,"Unknown order")
+        if row[0] in DONE:
+            return {"status":row[0]}
+        status = "canceled" if row[0]=="queued" else row[0]
+        db.execute("UPDATE orders SET cancel=1,status=? WHERE id=?",(status,oid))
+        record(db,owner,"cancel_intent",id=oid,status=status)
+        return {"status":status,"cancel":True}
+
+
 @api.post("/halt")
 def halt(identity=Depends(principal)):
     owner,_ = trader(identity)
@@ -211,6 +227,10 @@ def tick(client):
     else:
         response = client.get(PAPER+"/orders:by_client_order_id",headers=headers,
                               params={"client_order_id":oid})
+    if send and response.status_code in (400,403,422):
+        # Even an apparent rejection can be a duplicate ID. Preserve uncertainty.
+        with transaction() as db:
+            record(db,owner,"submission_error",id=oid,code=response.status_code)
     response.raise_for_status()
     result = response.json()
     if result["client_order_id"]!=oid:

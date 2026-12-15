@@ -71,6 +71,29 @@ class Gateway(unittest.TestCase):
             self.assertEqual(self.api.get("/orders",headers=auth("alice")).json()[0]["status"],"filled")
             self.assertEqual(self.api.get("/health",headers=auth("alice")).status_code,200)
 
+    def test_remote_cancel(self):
+        self.post()
+        path = "/orders/"+self.t["id"]
+        broker_id = str(uuid4())
+        methods = []
+        def broker(req):
+            methods.append(req.method)
+            if req.method=="DELETE":
+                self.assertEqual(req.url.path,"/v2/orders/"+broker_id)
+                return httpx.Response(204)
+            return httpx.Response(200,json=dict(id=broker_id,client_order_id=self.t["id"],
+                filled_qty="0",status="canceled" if "DELETE" in methods else "new"))
+        with httpx.Client(transport=httpx.MockTransport(broker)) as c:
+            s.tick(c)
+            self.assertEqual(self.api.delete(path,headers=auth("bob")).status_code,404)
+            self.assertTrue(self.api.delete(path,headers=auth("alice")).json()["cancel"])
+            for _ in range(2):
+                with s.transaction() as db:
+                    db.execute("UPDATE orders SET checked=0")
+                s.tick(c)
+            self.assertEqual(methods,["POST","GET","DELETE","GET"])
+            self.assertEqual(self.api.get("/orders",headers=auth("alice")).json()[0]["status"],"canceled")
+
     def test_controls(self):
         self.post()
         self.api.post("/halt",headers=auth("alice"))
