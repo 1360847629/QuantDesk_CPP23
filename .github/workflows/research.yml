@@ -98,3 +98,13 @@ jobs:
           run_hook postStartCommand
           docker exec -w /home/vscode/project lab research/.venv/bin/python .devcontainer/smoke.py
           run_hook postStartCommand
+
+  sources:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python -m pip install websockets && python research/check_sources.py
