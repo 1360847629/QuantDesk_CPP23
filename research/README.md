@@ -119,7 +119,7 @@ CI verifies the original engine and API, builds the extension, checks numerical
 fixtures, exercises both services and reads a workbook. Chromium visits the offline
 desks, edits a bond and checks narrow screen overflow. Public feed probes run
 separately and are advisory. Inspect the log even when the workflow passes.
-The downloadable source artifact expires after seven days. No deployment is configured.
+The downloadable source artifact expires after seven days. The main branch separately publishes a reviewed revision to GitHub Pages.
 Benchmark timings include clock overhead over 100,000 single-thread analytic option
 calls. Shared runners are noisy. Compare builds on the same idle hardware.
 
@@ -167,7 +167,7 @@ includes every replay day. Excel downloads recalculate using the latest feed.
 
 ## Markets & risk
 
-Open /markets.html on port 8010. The public version runs on dated snapshots regenerated
+Open /markets.html on port 8010. [Public markets](https://1360847629.github.io/QuantDesk_CPP23/markets.html) uses dated snapshots regenerated
 by the Pages workflow. The private API caches history for one hour, exchange snapshots
 for one minute and matching measurements for five minutes. Reopening a desk requests
 the latest available file. A missing source is flagged. Streamed rows show their own time.
@@ -213,7 +213,7 @@ No order-level queue or exchange feed latency is inferred from aggregated data.
 
 The pybind11 Matcher accepts limit(buy, increasing_id, price_ticks, lots). Crossing
 orders fill at resting prices in price-time priority. Each worker owns its own
-book. There are no cancels, margin, broker connections or order submissions.
+book. Cancel and amend operate on resting orders. Margin, broker connections and external order submission are excluded.
 Benchmarks report two-thread throughput and insert-plus-cross latency from a
 synthetic workload on a shared host. Run python test_markets.py and node test_depth.js
 from research after building. For live verification use python verify_markets.py
@@ -248,3 +248,22 @@ http://127.0.0.1:8010/ with Playwright and Chromium installed.
   Verification fetches the public JSON after deployment and compares all three byte hashes.
   Retrieval times differ from economic observation dates. A failed build leaves older files
   visible. Check the timestamp before use.
+
+### Reproduce a release check
+
+From research run `python test_markets.py`, `python test_stream.py` and
+`python markets.py /tmp/qd-feeds` after building. Use
+`python refresh.py build /tmp/qd-feeds` to test the data age checks and
+integrity manifest. The public workflow verifies remote hashes against the
+same workflow run and attempt. Its trigger (push, schedule or workflow_dispatch)
+is visible in [refresh.json](https://1360847629.github.io/QuantDesk_CPP23/feeds/refresh.json).
+Scheduled rebuilds target 02:37 UTC daily. A timestamp describes a completed
+build, not an exchange guarantee. The checks allow eight days for adjusted
+closes, 150 days for French factors, 125 days for monthly series and 245 days
+for quarterly GDP. They cannot establish bid or ask age from the Cboe CSV.
+
+The Matching order simulator on Pages compiles this branch's matching.hpp
+with main's src/order_demo.cpp. Its tab-local example book is distinct from
+the exchange market depth. To exercise FIFO, place two sell orders at the same
+price with increasing IDs, then buy at that price. Reset discards the tab's
+local test book. The recorded lifecycle table is a separate example.
