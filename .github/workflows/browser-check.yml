@@ -80,7 +80,8 @@ jobs:
           sed -i '/^function matching(d){/a\ interactive(panel)' dist/markets.js
           node reviewed/research/test_depth.js
           python reviewed/research/test_markets.py
-          python reviewed/research/markets.py dist/feeds || (sleep 15 && python reviewed/research/markets.py dist/feeds)
+          g++ -O3 -std=c++23 -pthread -Ireviewed/src src/desk_bench.cpp -o /tmp/desk_bench
+          python scripts/desk_data.py dist/feeds /tmp/desk_bench || (sleep 15 && python scripts/desk_data.py dist/feeds /tmp/desk_bench)
           python reviewed/research/refresh.py build dist/feeds
           sed -i 's/class="markets" hidden/class="markets"/g;s@C++ ENGINE / LOCAL@C++23 / WEBASSEMBLY@' dist/index.html
           sed -i "s/location.hostname.endsWith('github.io')/true/g" dist/app.js
