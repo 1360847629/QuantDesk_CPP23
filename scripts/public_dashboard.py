@@ -115,7 +115,13 @@ html=html[:html.index(' }catch(e)')]+"""}
 $('form').onsubmit=e=>{e.preventDefault();recalculate()}
 $('form').oninput=()=>{version++;clearResults();$('#status').textContent='Inputs changed · Calculate to refresh'}
 """+html[html.index('for(const key of Object.keys(models))'):]
-html=html[:html.index('<footer>')]+"""<footer>Market snapshots update with the daily cloud build. Calculations and Excel exports run in your browser. <a href="./api/analytics.json">Cloud results JSON</a> · <a href="./guide.html">Documentation</a> · <a href="./markets.html">Markets &amp; risk</a></footer>"""+html[html.index('</footer>')+9:]
+html=html.replace('<section><form></form>', """<section><div style="min-width:0"><form></form>
+<button type="button" id="cloud" hidden style="margin-top:10px">Calculate in cloud</button>
+<p id="cloudInfo" hidden style="font-size:13px">Cloud sends these inputs to the public <a href="https://quantdeskcpp23-production.up.railway.app/docs" target="_blank" rel="noopener noreferrer">Railway API</a>. Use Calculate to keep them in this browser.</p>
+<p id="engine" role="status" style="font:12px/1.6 monospace;color:#59e6c4;overflow-wrap:anywhere"></p></div>""")
+assert 'id="cloud"' in html
+html=html.replace("oninput=()=>{version++;", "oninput=()=>{cancelCloud();$('#engine').textContent='Ready';version++;")
+html=html[:html.index('<footer>')]+"""<footer>Market snapshots update with the daily cloud build. Calculate and Excel run locally. Cloud requests fall back to this browser after 15 seconds or on failure. <a href="./api/analytics.json">Cloud results JSON</a> · <a href="./guide.html">Documentation</a> · <a href="./markets.html">Markets &amp; risk</a></footer>"""+html[html.index('</footer>')+9:]
 (dist/'analytics.html').write_text(html)
 
 # Publish only reviewed manuals and the generated interface definition.

@@ -1,7 +1,34 @@
  if(name==='BTC')$('.primary').hidden=true
  $('#excel').onclick=download
+ cancelCloud()
+ const enabled=cloudModes.has(name)
+ $('#cloud').hidden=!enabled
+ $('#cloudInfo').hidden=!enabled
+ $('#engine').textContent='Saved snapshot'
  ++version
  showResult(snapshots[name])
+}
+const cloudModes=new Set(['Bonds','Options','Risk','Curve','Execution','POV'])
+let activeCloud
+function cancelCloud(){
+ activeCloud?.abort()
+ activeCloud=null
+}
+$('#cloud').onclick=()=>{if($('form').reportValidity())recalculate(true)}
+const elapsed=start=>Math.round(performance.now()-start)+' ms'
+async function remote(request,signal){
+ const response=await fetch('https://quantdeskcpp23-production.up.railway.app/calculate',{
+  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request),
+  credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal
+ })
+ if(!response.ok)throw Error('HTTP '+response.status)
+ const r=await response.json()
+ if(r?.mode!==request.mode||typeof r.source!=='string'||typeof r.axis!=='string'||
+    !Array.isArray(r.line)||r.line.length<2||r.line.length>4096||!r.line.every(Number.isFinite)||
+    !Array.isArray(r.inputs)||r.inputs.length!==request.values.length||
+    !r.metrics||!Object.keys(r.metrics).length||!Object.values(r.metrics).every(Number.isFinite))
+    throw Error('Invalid response')
+ return {mode:r.mode,inputs:request.values,source:r.source,axis:r.axis,line:r.line,metrics:r.metrics}
 }
 let worker,serial=0,current
 const pending=new Map()
@@ -35,14 +62,43 @@ function clearResults(){
  $('figure').hidden=true
  $('details').hidden=true
 }
-async function recalculate(){
+async function recalculate(cloud=false){
+ cancelCloud()
  const id=++version
  clearResults()
  $('#status').textContent='Calculating locally · first use loads the pricing engine'
  try{
   const values=Array.from(document.querySelectorAll('form input'),i=>i.value)
-  const result=await runWorker({mode,values})
-  if(id===version)showResult(result,true)
+  const request={mode,values}
+  let prefix=''
+  if(cloud&&cloudModes.has(mode)){
+   const controller=activeCloud=new AbortController()
+   const timer=setTimeout(()=>controller.abort(),15000)
+   const start=performance.now()
+   $('#status').textContent='Calculating on Railway · the service may be waking up'
+   $('#engine').textContent='Connecting to FastAPI…'
+   try{
+    const result=await remote(request,controller.signal)
+    if(id!==version)return
+    $('#engine').textContent='Railway · FastAPI → gRPC · round trip '+elapsed(start)
+    showResult(result,true)
+    return
+   }catch(error){
+    if(id!==version)return
+    const reason=controller.signal.aborted?'timeout':/^HTTP |^Invalid response/.test(error.message)?error.message:'network error'
+    prefix='Cloud request failed ('+reason+', '+elapsed(start)+') · '
+    $('#status').textContent='Calculating in browser · automatic fallback'
+   }finally{
+    clearTimeout(timer)
+    if(activeCloud===controller)activeCloud=null
+   }
+  }
+  $('#engine').textContent=prefix+'Loading browser engine…'
+  const start=performance.now()
+  try{
+   const result=await runWorker(request)
+   if(id===version)showResult(result,true)
+  }finally{if(id===version)$('#engine').textContent=prefix+'Browser · '+elapsed(start)}
  }catch(error){if(id===version)$('#status').textContent=error.message}
 }
 async function download(){

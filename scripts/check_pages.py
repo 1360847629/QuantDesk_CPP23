@@ -87,4 +87,17 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert "post" in page.request.get(base+"api/openapi.json").json()["paths"]["/calculate"]
     print("Verified public documentation and OpenAPI schema")
+    page.goto(base+'analytics.html')
+    cloud=page.locator('#cloud')
+    assert cloud.is_hidden()
+    page.get_by_role('button',name='Bonds',exact=True).click()
+    endpoint='https://quantdeskcpp23-production.up.railway.app/calculate'
+    page.route(endpoint,lambda route: route.abort())
+    page.locator('form input').first.fill('0')
+    cloud.click()
+    page.wait_for_function("document.querySelector('#status').textContent.startsWith('Recalculated')",timeout=60000)
+    assert 'Cloud request failed' in page.locator('#engine').inner_text()
+    assert abs(metrics()['Price']-expected)<.0001
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    print('Verified automatic browser fallback on network failure')
     browser.close()
