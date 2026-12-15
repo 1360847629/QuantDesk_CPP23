@@ -100,6 +100,8 @@ def build(folder, executable):
               bench=bench,platform=platform.machine(),built=markets.now(),
               compiler=subprocess.check_output(['g++','--version'],text=True).splitlines()[0])
     (folder/'desk.json').write_text(json.dumps(data,allow_nan=False,separators=(',',':')))
+    import warehouse
+    warehouse.build(folder, stocks, bars)
     print('Verified OHLC, strategy alignment, Greeks and matcher',data['bench'])
 
 if __name__=='__main__':
