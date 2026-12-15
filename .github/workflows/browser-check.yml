@@ -1,0 +1,83 @@
+name: Browser analytics verification
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check out verified analytics
+        uses: actions/checkout@v5
+        with:
+          ref: 09d15775e81f17ae0f1af364bae674ccacd1c84d
+          path: reviewed
+          persist-credentials: false
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Compile C++ to WebAssembly
+        run: |
+          mkdir -p dist
+          cp -r web/. dist/
+          cp -r data dist/
+          em++ src/engine.cpp \
+            -O3 \
+            -std=c++23 \
+            -fexceptions \
+            -sMODULARIZE=1 \
+            -sEXPORT_NAME=createEngine \
+            -sALLOW_MEMORY_GROWTH=1 \
+            -sFORCE_FILESYSTEM=1 \
+            -sEXPORTED_RUNTIME_METHODS='["FS","callMain"]' \
+            -sINVOKE_RUN=0 \
+            -o dist/engine.js
+
+      - name: Build the public market analytics and verify both pages
+        run: |
+          (cd reviewed/research && bash build.sh)
+          python -m pip install playwright httpx XlsxWriter==3.2.5
+          npm install --prefix "$RUNNER_TEMP/js" --ignore-scripts --no-audit --no-fund pyodide@0.27.7
+          mkdir -p dist/runtime
+          cp "$RUNNER_TEMP"/js/node_modules/pyodide/{pyodide.js,pyodide.asm.js,pyodide.asm.wasm,pyodide-lock.json,python_stdlib.zip} dist/runtime/
+          cp "$RUNNER_TEMP"/js/node_modules/pyodide/*LICENSE* dist/runtime/ || true
+          mkdir -p /tmp/browser-headers
+          cp reviewed/src/{analytics,research}.hpp /tmp/browser-headers/
+          sed -i 's/std::launch::async/std::launch::deferred/' /tmp/browser-headers/research.hpp
+          em++ src/browser_pricing.cpp -I/tmp/browser-headers -std=c++23 -O3 --no-entry -fexceptions \
+            -sMODULARIZE=1 -sEXPORT_NAME=createPricing -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
+            -sEXPORTED_FUNCTIONS='["_analytics"]' -sEXPORTED_RUNTIME_METHODS='["ccall"]' -o dist/pricing.js
+          python -m playwright install chromium
+          python scripts/public_dashboard.py
+          cp reviewed/research/{markets.html,markets.js,depth.js} dist/
+          em++ src/order_demo.cpp -Ireviewed/src --no-entry -std=c++23 -O3 -fexceptions \
+            -sMODULARIZE=1 -sEXPORT_NAME=createMatcher -sALLOW_MEMORY_GROWTH=1 \
+            -sEXPORTED_FUNCTIONS='["_submit_order"]' -sEXPORTED_RUNTIME_METHODS='["ccall"]' -o dist/matcher.js
+          sed -i 's|<script src="depth.js">|<script src="matcher.js"></script><script src="matcher-ui.js"></script><script src="depth.js">|' dist/markets.html
+          sed -i '/^function matching(d){/a\ interactive(panel)' dist/markets.js
+          node reviewed/research/test_depth.js
+          python reviewed/research/test_markets.py
+          python reviewed/research/markets.py dist/feeds || (sleep 15 && python reviewed/research/markets.py dist/feeds)
+          python reviewed/research/refresh.py build dist/feeds
+          sed -i 's/class="markets" hidden/class="markets"/g;s@C++ ENGINE / LOCAL@C++23 / WEBASSEMBLY@' dist/index.html
+          sed -i "s/location.hostname.endsWith('github.io')/true/g" dist/app.js
+          python -m http.server 8044 --bind 127.0.0.1 -d dist &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          python reviewed/research/verify_markets.py http://127.0.0.1:8044/
+          python scripts/check_pages.py http://127.0.0.1:8044/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quantdesk-interactive-preview
+          path: dist/
+          retention-days: 7

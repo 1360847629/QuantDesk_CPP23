@@ -57,7 +57,17 @@ jobs:
       - name: Build the public market analytics and verify both pages
         run: |
           (cd reviewed/research && bash build.sh)
-          python -m pip install playwright
+          python -m pip install playwright httpx XlsxWriter==3.2.5
+          npm install --prefix "$RUNNER_TEMP/js" --ignore-scripts --no-audit --no-fund pyodide@0.27.7
+          mkdir -p dist/runtime
+          cp "$RUNNER_TEMP"/js/node_modules/pyodide/{pyodide.js,pyodide.asm.js,pyodide.asm.wasm,pyodide-lock.json,python_stdlib.zip} dist/runtime/
+          cp "$RUNNER_TEMP"/js/node_modules/pyodide/*LICENSE* dist/runtime/ || true
+          mkdir -p /tmp/browser-headers
+          cp reviewed/src/{analytics,research}.hpp /tmp/browser-headers/
+          sed -i 's/std::launch::async/std::launch::deferred/' /tmp/browser-headers/research.hpp
+          em++ src/browser_pricing.cpp -I/tmp/browser-headers -std=c++23 -O3 --no-entry -fexceptions \
+            -sMODULARIZE=1 -sEXPORT_NAME=createPricing -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
+            -sEXPORTED_FUNCTIONS='["_analytics"]' -sEXPORTED_RUNTIME_METHODS='["ccall"]' -o dist/pricing.js
           python -m playwright install chromium
           python scripts/public_dashboard.py
           cp reviewed/research/{markets.html,markets.js,depth.js} dist/
@@ -105,7 +115,7 @@ jobs:
         run: |
           url="${{ steps.deployment.outputs.page_url }}"
           for attempt in {1..15}; do
-            if curl -fsSL "${url%/}/analytics.html?release=$GITHUB_SHA" -o /tmp/analytics && grep -q 'const snapshots=' /tmp/analytics && curl -fsSL "${url%/}/?release=$GITHUB_SHA" -o /tmp/index && grep -q 'Market analytics' /tmp/index && curl -fsSL "${url%/}/markets.html?release=$GITHUB_SHA" -o /tmp/markets && grep -q 'markets.js' /tmp/markets && curl -fsSL "${url%/}/feeds/history.json?release=$GITHUB_SHA" -o /tmp/history && grep -q 'portfolio' /tmp/history; then
+            if curl -fsSL "${url%/}/analytics.html?release=$GITHUB_SHA" -o /tmp/analytics && grep -q 'analytics-worker.js' /tmp/analytics && curl -fsSL "${url%/}/?release=$GITHUB_SHA" -o /tmp/index && grep -q 'Market analytics' /tmp/index && curl -fsSL "${url%/}/markets.html?release=$GITHUB_SHA" -o /tmp/markets && grep -q 'markets.js' /tmp/markets && curl -fsSL "${url%/}/feeds/history.json?release=$GITHUB_SHA" -o /tmp/history && grep -q 'portfolio' /tmp/history; then
               python research/refresh.py verify "$url" || { sleep 6; continue; }
               echo "Published $url"
               exit 0

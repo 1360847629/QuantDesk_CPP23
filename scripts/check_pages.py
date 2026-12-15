@@ -32,6 +32,47 @@ with sync_playwright() as pw:
         assert page.locator("polyline").get_attribute("points")
         if desk=="BTC":
             assert "Recorded" in page.locator("#status").inner_text()
+    def calculate():
+        page.get_by_role('button',name='Calculate',exact=True).click()
+        page.wait_for_function("!document.querySelector('#status').textContent.startsWith('Calculating')",timeout=60000)
+        status=page.locator('#status').inner_text()
+        assert status.startswith('Recalculated'),status
+    for desk in ['Bonds','Options','Curve','Risk','Allocation','Custom pairs','POV','Execution','Treasury','Pairs']:
+        page.get_by_role('button',name=desk,exact=True).click()
+        def metrics():
+            return page.locator('article div').evaluate_all('els=>Object.fromEntries(els.map(v=>[v.firstChild.textContent,Number(v.lastChild.textContent)]))')
+        before=metrics()
+        calculate()
+        after=metrics()
+        assert before and before.keys()==after.keys()
+        for k in before:
+            tolerance=.4 if k=='Monte Carlo' else .0001
+            assert abs(before[k]-after[k])<tolerance,(desk,k,before[k],after[k])
+    from openpyxl import load_workbook
+    def export():
+        with page.expect_download(timeout=45000) as download:
+            page.locator('#excel').click()
+        with open(download.value.path(),'rb') as fh:
+            return load_workbook(fh,data_only=True)
+    page.locator('form input').first.fill('30')
+    calculate()
+    assert page.locator('tbody tr').count()==30
+    assert export()['Daily replay'].max_row==31
+    page.get_by_role('button',name='Bonds',exact=True).click()
+    page.locator('form input').first.fill('0')
+    assert page.locator('#excel').is_disabled()
+    calculate()
+    expected=100/1.025**20
+    assert abs(metrics()['Price']-expected)<.0001
+    wb=export()
+    assert abs(dict(wb['Summary'].values)['Price']-expected)<.0001
+    assert wb['Inputs']['B2'].value==0
+    page.locator('form input').first.fill('-1')
+    page.locator('.primary').click()
+    page.get_by_text('Invalid bond terms',exact=False).wait_for()
+    assert page.locator('#excel').is_disabled()
+    print('VALIDATED editable browser analytics, cross-engine parity, Excel and input rejection')
+    page.get_by_role('button',name='Pairs',exact=True).click()
     page.set_viewport_size({"width":390,"height":844})
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.locator("header").get_by_role("link",name="Backtest terminal",exact=True).click()
