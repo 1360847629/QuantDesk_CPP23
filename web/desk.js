@@ -1,0 +1,231 @@
+'use strict'
+const $=s=>document.querySelector(s), view=$('#view')
+const fmt=(v,n=2)=>Number.isFinite(v)?v.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n}):'—'
+const signed=x=>(x>=0?'+':'')+fmt(x)
+const colors=['#52e2bf','#81b6ff','#ffc879','#d9a1ff']
+const names=['Walk-forward','60-day trend','200-day trend','Buy & hold']
+let data,h,ex,years,asset='SPY',days=63,coin='BTC',dispose=()=>{},redraw=()=>{}
+function table(head,rows){
+ return '<div class="scroll"><table><thead><tr>'+head.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+}
+function picker(id,label,items,selected){
+ return '<select id="'+id+'" aria-label="'+label+'">'+items.map(v=>'<option '+(v==selected?'selected':'')+'>'+v+'</option>').join('')+'</select>'
+}
+const cards=rows=>'<div class="cards">'+rows.map(([label,v,cls])=>'<div><p>'+label+'</p><strong class="'+(cls||'')+'">'+v+'</strong></div>').join('')+'</div>'
+const plotBox='<canvas tabindex="0" aria-label="Chart. Arrow keys inspect observations"></canvas><output id="cursor"></output>'
+function chart(series,labels,describe,bars){
+ const c=$('canvas'),ctx=c.getContext('2d'),n=labels.length,all=bars?bars.flatMap(b=>[b[2],b[3]]):series.flat()
+ const low=Math.min(...all),high=Math.max(...all),pad=(high-low)*.06||1
+ let index=n-1
+ function draw(){
+  const w=c.clientWidth,height=c.clientHeight,dpr=window.devicePixelRatio||1
+  c.width=w*dpr;c.height=height*dpr;ctx.scale(dpr,dpr)
+  const bottom=height-(bars?67:30),x=i=>6+(i+.5)*(w-81)/n,y=p=>12+(high+pad-p)/(high-low+2*pad)*(bottom-12)
+  ctx.font='11px monospace';ctx.fillStyle='#a1b3cb';ctx.strokeStyle='#253347'
+  for(let j=0;j<=4;j++){
+   const level=low+(high-low)*j/4
+   ctx.fillText(fmt(level,high>999?0:2),w-70,y(level)+4)
+   ctx.beginPath();ctx.moveTo(2,y(level));ctx.lineTo(w-75,y(level));ctx.stroke()
+  }
+  if(bars){
+   const max=Math.max(1,...bars.map(b=>b[5])),width=Math.max(1,(w-81)/n*.66)
+   bars.forEach(([d,o,hi,lo,close,v],i)=>{
+    ctx.fillStyle=close>=o?colors[0]:'#ff869a'
+    ctx.fillRect(x(i),y(hi),1,Math.max(1,y(lo)-y(hi)))
+    ctx.fillRect(x(i)-width/2,y(Math.max(close,o)),width,Math.max(1,Math.abs(y(o)-y(close))))
+    ctx.globalAlpha=.45;ctx.fillRect(x(i)-width/2,height-24,width,-v/max*36);ctx.globalAlpha=1
+   })
+  }else series.forEach((line,j)=>{
+   ctx.strokeStyle=colors[j];ctx.lineWidth=1.7;ctx.beginPath()
+   line.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));ctx.stroke()
+  })
+  ctx.fillStyle='#a1b3cb'
+  const ticks=w<450?3:Math.min(6,n)
+  for(let i=0;i<ticks;i++){
+   const k=Math.round((n-1)*i/(ticks-1))
+   ctx.fillText(labels[k],Math.max(0,x(k)-28),height-4)
+  }
+  ctx.strokeStyle='#8daac1';ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x(index),5);ctx.lineTo(x(index),height-21);ctx.stroke()
+  $('#cursor').textContent=labels[index]+'   '+describe(index)
+ }
+ c.onpointermove=e=>{index=Math.max(0,Math.min(n-1,Math.floor((e.offsetX-6)/(c.clientWidth-81)*n)));draw()}
+ c.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();index=Math.max(0,Math.min(n-1,index+(e.key==='ArrowRight'?1:-1)));draw()}}
+ redraw=draw;draw()
+}
+window.addEventListener('resize',()=>redraw())
+function overview(){
+ const p=h.portfolio,walk=h.walk[asset],nav=walk.curve.at(-1)[1],delta=nav-walk.curve.at(-2)[1]
+ view.innerHTML='<div class="row"><h2>'+asset+' · Walk-forward portfolio</h2><p>Simulated USD · $100,000 initial · '+walk.curve.at(-1)[0]+'</p></div>'+
+ cards([['Portfolio value','$'+fmt(nav)],['Last session P&L',signed(delta),delta>=0?'up':'down'],['Net return',signed(nav/1000-100)+'%'],['Sharpe',fmt(walk.stats.Sharpe)],['Max drawdown',fmt(Math.abs(walk.stats['Max DD %']))+'%','down']])+
+ '<div class="grid"><article><div class="row"><h2>Daily candles</h2><div class="group">'+picker('asset','Instrument',p.symbols,asset)+picker('range','Sessions',[21,63,126,252],days)+'</div></div><p>Yahoo Finance · historical OHLC in USD · volume in shares</p>'+plotBox+
+ '<p>Hover or use ← → to inspect a session. Portfolio returns use adjusted closes over the full test period.</p></article>'+
+ '<article><div class="row"><h2>Level 2 · USD</h2>'+picker('coin','Coinbase market',['BTC','ETH'],coin)+'</div><p id="feed"></p><div id="book"></div></article></div>'
+ const bars=data.bars[asset].slice(-days)
+ chart([],bars.map(b=>b[0]),i=>['O','H','L','C','Vol'].map((k,j)=>k+' '+fmt(bars[i][j+1],j===4?0:2)).join('   '),bars)
+ $('#asset').onchange=e=>{asset=e.target.value;openTab('Overview')}
+ $('#range').onchange=e=>{days=+e.target.value;openTab('Overview')}
+ $('#coin').onchange=e=>{coin=e.target.value;openTab('Overview')}
+ connect()
+}
+function connect(){
+ const snap=ex[coin+'book'],product=coin+'-USD',box=$('#book'),status=$('#feed')
+ let socket,timer,retry,closed=false
+ function show(rows,label){
+  const top=rows.slice(0,9),max=Math.max(...top.flatMap(r=>[r[1],r[3]]))
+  const size=(v,color)=>'<div style="background:linear-gradient(to left,'+color+' '+(v/max*100)+'%,transparent 0)">'+fmt(v,5)+'</div>'
+  box.innerHTML=table(['Bid size','Bid','Ask','Ask size'],top.map(([b,v,a,u])=>[size(v,'#16403d'),'<span class="up">'+fmt(b)+'</span>','<span class="down">'+fmt(a)+'</span>',size(u,'#472536')]))+
+    '<p>Spread $'+fmt(rows[0][2]-rows[0][0])+' · sizes in '+coin+'</p>'
+  status.textContent='Coinbase · '+label
+ }
+ function saved(){status.dataset.updates=0;show(snap.rows,'snapshot '+snap.stamp);$('#tick').textContent=coin+' · recorded mid $'+fmt((snap.rows[0][0]+snap.rows[0][2])/2)}
+ function start(){
+  if(closed)return
+  const book=new Depth()
+  let last=Date.now(),paint=0
+  function reset(){
+   if(closed)return
+   clearInterval(timer)
+   if(socket){socket.onclose=null;socket.onmessage=null;socket.close()}
+   saved();clearTimeout(retry);retry=setTimeout(start,30000)
+  }
+  try{socket=new WebSocket('wss://ws-feed.exchange.coinbase.com')}catch{reset();return}
+  socket.onopen=()=>socket.send(JSON.stringify({type:'subscribe',product_ids:[product],channels:['level2_batch']}))
+  socket.onclose=reset
+  socket.onmessage=event=>{
+   try{
+    const m=JSON.parse(event.data)
+    if(m.type==='error')return reset()
+    if(m.product_id!==product||!['snapshot','l2update'].includes(m.type))return
+    book.apply(m);last=Date.now()
+    status.dataset.updates=m.type==='snapshot'?0:Number(status.dataset.updates||0)+1
+    if(last-paint<500)return
+    paint=last
+    const rows=book.top(9)
+    show(rows,'live · received '+new Date().toISOString().slice(11,19)+' UTC')
+    $('#tick').textContent=coin+' · live mid $'+fmt((rows[0][0]+rows[0][2])/2)
+   }catch{reset()}
+  }
+  timer=setInterval(()=>{if(Date.now()-last>12000)reset()},2000)
+ }
+ dispose=()=>{closed=true;clearInterval(timer);clearTimeout(retry);socket?.close();$('#tick').textContent='Open Overview for depth'}
+ saved();start()
+}
+function compare(){
+ const dates=h.walk[asset].curve.map(r=>r[0]),runs=data.comparison[asset]
+ view.innerHTML='<article><div class="row"><h2>Net portfolio value · USD</h2>'+picker('asset','Instrument',h.portfolio.symbols,asset)+'</div>'+
+ '<p>Historical simulation · '+dates[0]+' to '+dates.at(-1)+' · $100,000 per strategy · common start</p>'+
+ names.map((n,i)=>'<span style="color:'+colors[i]+'">● '+n+' &nbsp;</span>').join('')+plotBox+
+ table(['Strategy','Final USD','CAGR %','Sharpe','Sortino','Max DD %','Cost USD'],runs.map((r,i)=>[names[i],fmt(r.nav.at(-1)),...['CAGR %','Sharpe','Sortino','Max DD %'].map(k=>fmt(r.stats[k])),fmt(r.cost)]))+
+ '<p>Prior close vs trailing average · walk-forward selects 20, 60, 120 or 200 sessions every 126 sessions using 504 training days. Fees 2 bp, slippage 2 bp, impact 10 bp × √participation. Daily fills capped at 1% of prior dollar volume. No borrowing or interest.</p>'+
+ '<a id="csv" download="'+asset+'-nav.csv">Download daily values ↓</a></article>'
+ $('#csv').href=URL.createObjectURL(new Blob([['Date,'+names.join(','),...dates.map((d,i)=>[d,...runs.map(r=>r.nav[i])].join(','))].join('\n')],{type:'text/csv'}))
+ const url=$('#csv').href;dispose=()=>URL.revokeObjectURL(url)
+ $('#asset').onchange=e=>{asset=e.target.value;openTab('Strategies')}
+ chart(runs.map(r=>r.nav),dates,i=>names.map((n,j)=>n+' $'+fmt(runs[j].nav[i])).join(' · '))
+}
+function factors(){
+ const f=h.factors,keys=Object.keys(f.results)
+ view.innerHTML='<article><div class="row"><h2>Variance attribution</h2>'+picker('portfolio','Portfolio',keys,'Equal weight')+'</div><p>Fama–French five factors + momentum · '+f.start+' to '+f.end+' · '+f.count+' aligned sessions</p><div id="parts"></div></article>'
+ function update(){
+  const r=f.results[$('#portfolio').value],rows=[...r.loadings,['Residual',null,r['Residual share %']]]
+  const max=Math.max(...rows.map(v=>Math.abs(v[2])))
+  $('#parts').innerHTML=cards([['Annualized alpha',fmt(r['Alpha %'])+'%'],['R²',fmt(r['R²'],3)],['Residual volatility',fmt(r['Residual vol %'])+'%']])+
+   table(['Factor','Loading','Variance share','Magnitude'],rows.map(([name,b,v])=>[name,fmt(b,3),signed(v)+'%','<div class="bar"><div style="width:'+100*Math.abs(v)/max+'%;background:'+(v<0?'#ff869a':colors[0])+'"></div></div>']))+
+   '<p>Shares sum to '+fmt(rows.reduce((s,v)=>s+v[2],0))+'% before rounding. Negative contributions reflect offsetting covariance. Equal weight rebalances daily across '+h.portfolio.symbols.join(', ')+'.</p>'
+ }
+ $('#portfolio').onchange=update;update()
+}
+function surface(){
+ const labels=['Mark IV %','Call delta','Gamma','Vega / vol pt'],cols=[80,85,90,95,100,105,110,115,120]
+ view.innerHTML='<article><div class="row"><h2>BTC calls · volatility surface</h2>'+picker('metric','Heatmap measure',labels,labels[0])+'</div><p>Deribit · snapshot '+ex.options.stamp+' · columns show strike / forward. Select a cell to inspect the actual contract.</p><div id="heat"></div><output id="contract"></output><p>Nearest call in each 5% interval. Blank cells have no eligible mark. Color intensity increases with the displayed value. Greeks use Black-76, zero discounting and 08:00 UTC expiry, per BTC in USD terms. These are modeled sensitivities, not exchange quotes.</p></article>'
+ function draw(){
+  const idx=3+$('#metric').selectedIndex,grid=data.surface,dates=Object.keys(grid).sort()
+  const max=Math.max(...Object.values(grid).flatMap(row=>Object.values(row).map(v=>v[idx])))
+  const cells=[]
+  $('#heat').innerHTML=table(['Expiry',...cols.map(k=>k+'%')],dates.map(date=>[date,...cols.map(k=>{
+   const r=grid[date][k];if(!r)return '—'
+   cells.push([date,r])
+   return '<button data-i="'+(cells.length-1)+'" aria-label="'+date+' '+k+'% '+labels[idx-3]+' '+r[idx]+'" style="background:rgba(13,132,136,'+(.1+.88*r[idx]/max)+')">'+fmt(r[idx],idx===5?7:idx===4?3:2)+'</button>'
+  })]))
+  function inspect(i){
+   const [d,r]=cells[i]
+   $('#contract').textContent=d+' · Strike $'+fmt(r[1])+' · Forward $'+fmt(r[2])+' · IV '+fmt(r[3])+'% · Δ '+fmt(r[4],4)+' · Γ '+fmt(r[5],8)+' · Vega $'+fmt(r[6])
+  }
+  document.querySelectorAll('#heat button').forEach(b=>b.onclick=b.onfocus=()=>inspect(+b.dataset.i))
+  inspect(0)
+ }
+ $('#metric').onchange=draw;draw()
+}
+function rates(){
+ const keys=Object.keys(years).sort(),terms=['1Y','2Y','3Y','5Y','7Y','10Y','20Y','30Y']
+ view.innerHTML='<article><div class="row"><h2>Treasury par yields · %</h2><div class="group">'+picker('prior','Base year',keys,keys[0])+picker('latest','Comparison year',keys,keys.at(-1))+'</div></div><p>US Treasury · last complete observation available per year · evenly spaced tenors</p>'+plotBox+'<div id="diff"></div></article>'
+ function draw(){
+  const [date,a]=years[$('#prior').value],[date2,b]=years[$('#latest').value]
+  const diff=b.map((v,i)=>(v-a[i])*100)
+  $('#diff').innerHTML=table(['Date',...terms],[[date,...a.map(v=>fmt(v))],[date2,...b.map(v=>fmt(v))],['Change bp',...diff.map(v=>fmt(v,0))]])
+  chart([a,b],terms,i=>date+' (mint) '+fmt(a[i])+'% · '+date2+' (blue) '+fmt(b[i])+'% · '+signed(diff[i])+' bp')
+ }
+ $('#prior').onchange=$('#latest').onchange=draw;draw()
+}
+function performanceLab(){
+ view.innerHTML='<article><div class="row"><h2>Native C++23 · CPU benchmarks</h2>'+picker('task','Workload',['Match pair','Bar replay'],'Match pair')+'</div><p>GitHub Actions · '+data.built+' · '+data.platform+' · '+data.compiler+'</p><div id="bench"></div></article>'
+ function draw(){
+  const rows=data.bench.filter(b=>b.task===$('#task').value),max=Math.max(...rows.flatMap(b=>b.ns))
+  $('#bench').innerHTML=cards(rows.map(r=>[r.threads+' worker'+(r.threads>1?'s':'')+' · tasks / s',fmt(r.rate,0)]).concat([['Throughput ratio',fmt(rows[1].rate/rows[0].rate)+'×']]))+
+   table(['Percentile','1 worker · ns','2 workers · ns','2 workers'],['P50','P95','P99','P99.9'].map((p,i)=>[p,rows[0].ns[i],rows[1].ns[i],'<div class="bar"><div style="width:'+100*rows[1].ns[i]/max+'%"></div></div>']))+
+   '<p>100,000 timed tasks per run after 4,000 warmups. Match pair = one simulated resting sell plus a crossing buy and fill validation. Bar replay = one recorded SPY or QQQ bar updating volume-weighted typical price and realized variance. Workers own independent state. Shared runner timings include clock overhead and exclude network transport.</p>'
+ }
+ $('#task').onchange=draw;draw()
+}
+function architecture(){
+ const nodes={
+ 'Dashboard':'GitHub Pages serves dated feeds and renders calculations. Browser mode keeps user inputs on the device.',
+ 'FastAPI':'Six opt-in calculators POST to /calculate. Cloud requests time out after 15 seconds and fall back to local calculations.',
+ 'gRPC':'A Python gRPC service accepts Calculate on loopback. Only FastAPI is publicly exposed.',
+ 'C++23':'pybind11 exposes the native pricing engine to Python. The browser uses a separate WebAssembly build.',
+ 'Coinbase':'The browser subscribes to level2_batch for one pair at a time. A fresh snapshot replaces the book on every reconnect.',
+ 'Depth book':'Absolute sizes update each side. Zero deletes a level. The view shows nine levels and switches to dated data after stale updates.',
+ 'GitHub Actions':'The scheduled build fetches source snapshots, checks freshness, runs the native benchmark, then tests the site before publishing.',
+ 'Dated JSON':'Research tables and charts read versioned build outputs. Saved quotes are never labeled live.',
+ 'Browser worker':'Python runs via Pyodide with C++ WebAssembly pricing. Excel generation runs locally.'}
+ const flow=path=>'<div class="flow">'+path.map(k=>'<button>'+k+'</button>').join(' → ')+'</div>'
+ view.innerHTML='<article><h2>System architecture</h2><p>Select a component to inspect its role.</p>'+flow(['Dashboard','FastAPI','gRPC','C++23'])+flow(['Coinbase','Depth book'])+flow(['GitHub Actions','Dated JSON'])+flow(['Dashboard','Browser worker'])+
+ '<output id="component"></output><div class="group"><a href="guide.html">Methods ↗</a><a href="https://quantdeskcpp23-production.up.railway.app/docs">REST API ↗</a><a href="https://github.com/1360847629/QuantDesk_CPP23/blob/main/docs/workstation.md">Reproduction guide ↗</a></div></article>'
+ const buttons=document.querySelectorAll('.flow button')
+ buttons.forEach(b=>b.onclick=()=>{buttons.forEach(x=>x.setAttribute('aria-pressed',x===b));$('#component').textContent=nodes[b.textContent]})
+ buttons[0].click()
+}
+const tabs={'Overview':overview,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Architecture':architecture}
+function openTab(name){
+ dispose();dispose=redraw=()=>{}
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))
+ tabs[name]()
+}
+async function init(){
+ const sources=['feeds/desk.json','feeds/history.json','feeds/exchange.json','api/model-data.json']
+ const [d,history,exchange,model]=await Promise.all(sources.map(async url=>{
+  const r=await fetch(url,{cache:'no-store'})
+  if(!r.ok)throw Error(url)
+  return r.json()
+ }))
+ data=d;h=history;ex=exchange;years=model.years
+ const stale=Date.now()-Date.parse(data.built)>36*3600000
+ $('#stamp').textContent=(stale?'Refresh overdue · ':'Build · ')+data.built
+ $('#tape').innerHTML=h.portfolio.symbols.map(symbol=>{
+  const bars=d.bars[symbol],last=bars.at(-1),move=100*(last[4]/bars.at(-2)[4]-1)
+  return '<div><b>'+symbol+' · '+last[0]+'</b>$'+fmt(last[4])+' <span class="'+(move>=0?'up':'down')+'">'+signed(move)+'%</span></div>'
+ }).join('')+'<div><b>COINBASE</b><span id="tick">Open Overview for depth</span></div>'
+ for(const name in tabs){
+  const btn=document.createElement('button')
+  btn.textContent=name;btn.onclick=()=>{location.hash=name}
+  $('#tabs').append(btn)
+ }
+ const route=()=>openTab(Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'Overview')
+ window.addEventListener('hashchange',route)
+ window.addEventListener('pagehide',()=>dispose())
+ window.addEventListener('pageshow',e=>{if(e.persisted)route()})
+ route()
+}
+init().catch(e=>{console.error(e);$('#stamp').textContent='Dashboard unavailable · reload or use Markets & risk'})
+

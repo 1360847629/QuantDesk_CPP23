@@ -1,0 +1,106 @@
+"""Build dashboard and existing feeds from the same provider responses."""
+import json
+import math
+from pathlib import Path
+import platform
+import statistics
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+sys.path.insert(0, str(Path('reviewed/research').resolve()))
+import markets
+
+def greeks(forward, strike, years, vol):
+    width = vol * math.sqrt(years)
+    d = math.log(forward / strike) / width + width / 2
+    density = math.exp(-d*d/2) / math.sqrt(2*math.pi)
+    return [0.5*math.erfc(-d/math.sqrt(2)), density/(forward*width),
+            forward*density*math.sqrt(years)/100]
+
+def surface(chain):
+    stamp = datetime.fromisoformat(chain['stamp'])
+    grid = {}
+    for date, strike, side, bid, ask, iv, oi, forward in chain['rows']:
+        days = (datetime.fromisoformat(date+'T08:00:00+00:00')-stamp).total_seconds()/86400
+        if side!='C' or not iv or not forward or min(strike,iv,forward,days)<=0:
+            continue
+        bucket = round(20*strike/forward)*5
+        if not 80<=bucket<=120:
+            continue
+        cell = grid.setdefault(date,{})
+        diff = abs(strike/forward*100-bucket)
+        if bucket not in cell or diff<cell[bucket][0]:
+            cell[bucket]=[diff,strike,forward,iv,*greeks(forward,strike,days/365,iv/100)]
+    return grid
+
+def compare(walk, stocks):
+    output={}
+    for symbol, report in walk.items():
+        rows=report['curve']
+        dates=sorted(stocks[symbol].keys() & stocks['SPY'].keys())
+        start=dates.index(rows[0][0])+1
+        assert dates[start-1:]==[r[0] for r in rows] and start>=200
+        prices,volume=zip(*(stocks[symbol][d] for d in dates))
+        curves=[[r[1] for r in rows]]
+        costs=[sum(report['stats'][k+' USD'] for k in ['Fees','Slippage','Impact'])]
+        for window in (60,200,0):
+            flags=[True]*len(prices)
+            if window:
+                for i in range(start,len(prices)):
+                    flags[i]=prices[i-1]>statistics.fmean(prices[i-window:i])
+            nav,_,totals=markets.simulate(prices,volume,{window:flags},start,len(prices),
+                                         window,2,2,10,.01,(100000.,0.))
+            curves.append([100000.,*nav])
+            costs.append(sum(totals[:3]))
+        benchmark=[r[2] for r in rows]
+        output[symbol]=[dict(nav=nav,stats=markets.risk(nav,benchmark),cost=cost)
+                        for nav,cost in zip(curves,costs)]
+    return output
+
+def build(folder, executable):
+    folder.mkdir(exist_ok=True,parents=True)
+    stocks, candles={},{}
+    read, equity=markets.read,markets.equity
+    def capture_response(url):
+        payload=read(url)
+        if '/finance/chart/' in url:
+            key=url.split('/chart/')[1].split('?')[0]
+            item=json.loads(payload)['chart']['result'][0]
+            q=item['indicators']['quote'][0]
+            candles[key]={datetime.fromtimestamp(t,timezone.utc).date().isoformat():row
+                          for t,*row in zip(item['timestamp'],*(q[k] for k in ('open','high','low','close','volume')),strict=True)
+                          if t and all(x is not None and math.isfinite(x) for x in row)
+                          and 0<row[2]<=min(row[0],row[3])<=max(row[0],row[3])<=row[1] and row[4]>=0}
+        return payload
+    def keep(symbol):
+        stocks[symbol]=equity(symbol)
+        return stocks[symbol]
+    markets.read,markets.equity=capture_response,keep
+    try:
+        history=markets.archive()
+    finally:
+        markets.read,markets.equity=read,equity
+    exchange=markets.capture()
+    for name,payload in [('history',history),('exchange',exchange),('engine',markets.demo())]:
+        if payload.get('errors'):
+            raise RuntimeError(payload['errors'])
+        (folder/(name+'.json')).write_text(json.dumps(payload,allow_nan=False))
+    bars={s:[[d,*candles[s][d]] for d in sorted(candles[s].keys() & h.keys())[-756:]]
+          for s,h in stocks.items()}
+    assert all(len(bars[s])>=500 and bars[s][-1][0]==max(stocks[s]) for s in markets.SYMBOLS)
+    tape=''.join(' '.join(map(str,[i,*row[1:]]))+'\n'
+                 for i,s in enumerate(['SPY','QQQ']) for row in bars[s])
+    bench=json.loads(subprocess.check_output([executable],input=tape,text=True))
+    assert len(bench)==4 and all(b['ns']==sorted(b['ns']) and b['rate']>0 for b in bench)
+    grid=surface(exchange['options'])
+    assert len(grid)>=2 and abs(greeks(100,100,1,.2)[0]-.539827837277)<1e-10
+    assert abs(greeks(100,100,1,.2)[2]-.396952547477)<1e-10
+    data=dict(bars=bars,comparison=compare(history['walk'],stocks),surface=grid,
+              bench=bench,platform=platform.machine(),built=markets.now(),
+              compiler=subprocess.check_output(['g++','--version'],text=True).splitlines()[0])
+    (folder/'desk.json').write_text(json.dumps(data,allow_nan=False,separators=(',',':')))
+    print('Verified OHLC, strategy alignment, Greeks and matcher',data['bench'])
+
+if __name__=='__main__':
+    build(Path(sys.argv[1]),sys.argv[2])

@@ -1,6 +1,30 @@
-# QuantDesk
+# QuantDesk | Quantitative research workstation
 
-A C++23 quantitative research engine with a web dashboard. A runnable portfolio project for explaining time-series processing, strategy rules, independent verification, and frontend development.
+C++23 · Python · WebAssembly · FastAPI · gRPC · GitHub Actions
+
+[Workstation](https://1360847629.github.io/QuantDesk_CPP23/desk.html) · [Backtesting](https://1360847629.github.io/QuantDesk_CPP23/) · [Pricing](https://1360847629.github.io/QuantDesk_CPP23/analytics.html) · [Markets](https://1360847629.github.io/QuantDesk_CPP23/markets.html) · [Reproduce the results](docs/workstation.md)
+
+QuantDesk combines exchange data, historical simulations and native performance measurements in a browser. It never submits orders. The workstation link becomes available when this branch is published to Pages.
+
+## Two-minute walkthrough
+
+1. Open **Overview**, choose AAPL and inspect a daily candle. Compare the dated US equity prices with the timestamp and live or snapshot label on Coinbase depth.
+2. Open **Strategies** and compare walk-forward selection with fixed windows and buy-and-hold. Export the daily NAV series to audit a drawdown.
+3. Choose **Factors** to inspect signed contributions to variance. Switch to **Volatility** and select a BTC call to inspect strike, mark IV and modeled Greeks.
+4. In **Performance**, compare matching latency with bar replay. The [example CI run](https://github.com/1360847629/QuantDesk_CPP23/actions/runs/49587546331) measured 7.03 million validated order pairs/s with one worker and 11.38 million with two independent books. These single-run CPU numbers exclude networking and may vary substantially.
+5. Open **Architecture** to inspect each component. For a numerical check, choose Bonds in Pricing and use 5% coupon, 5% yield, 10 years. Both local and cloud calculation should give 100 for a face value of 100.
+
+## Implementation map
+
+| Component | Code | Verification |
+|---|---|---|
+| Interactive terminal | [desk.js](web/desk.js) | [Browser tests](scripts/check_desk.py) |
+| Market and strategy pipeline | [desk_data.py](scripts/desk_data.py) | Aligned dates, positive OHLC, Greek reference values |
+| Matching and replay benchmarks | [desk_bench.cpp](src/desk_bench.cpp) | Maker ID, price, quantity, percentile ordering |
+| Analytics | [Browser and cloud routing](scripts/interactive.js) | [Real API comparisons](scripts/check_railway.py) |
+| Cloud service | [FastAPI gateway](https://github.com/1360847629/QuantDesk_CPP23/blob/cloud/quantdesk-api/research/cloud_api.py) | [Service checks](https://github.com/1360847629/QuantDesk_CPP23/blob/cloud/quantdesk-api/.github/workflows/cloud-api.yml) |
+
+The Pages build checks out [reviewed analytics](https://github.com/1360847629/QuantDesk_CPP23/tree/09d15775e81f17ae0f1af364bae674ccacd1c84d) at a fixed revision. The cloud service uses its own branch. The following instructions describe the original standalone terminal.
 
 ## Markets and strategies
 
@@ -116,7 +140,7 @@ Browser dashboard (HTML/CSS/JavaScript)
 
 ## Open-source foundations and future extensions
 
-This implementation has no third-party runtime dependencies. Possible extensions:
+The standalone CLI uses the C++ standard library. The Pages build and cloud service have separate dependencies. Possible extensions:
 
 - [QuantLib](https://github.com/lballabio/QuantLib): option valuation and quantitative finance methods.
 - [DuckDB](https://github.com/duckdb/duckdb): analytical SQL and Parquet ingestion for multi-instrument research.

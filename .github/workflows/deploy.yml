@@ -89,9 +89,11 @@ jobs:
             -sEXPORTED_FUNCTIONS='["_submit_order"]' -sEXPORTED_RUNTIME_METHODS='["ccall"]' -o dist/matcher.js
           sed -i 's|<script src="depth.js">|<script src="matcher.js"></script><script src="matcher-ui.js"></script><script src="depth.js">|' dist/markets.html
           sed -i '/^function matching(d){/a\ interactive(panel)' dist/markets.js
+          sed -i 's|<header>|<header><a href="./desk.html">Workstation</a>|' dist/markets.html dist/analytics.html
           node reviewed/research/test_depth.js
           python reviewed/research/test_markets.py
-          python reviewed/research/markets.py dist/feeds || (sleep 15 && python reviewed/research/markets.py dist/feeds)
+          g++ -O3 -std=c++23 -pthread -Ireviewed/src src/desk_bench.cpp -o /tmp/desk_bench
+          python scripts/desk_data.py dist/feeds /tmp/desk_bench || (sleep 15 && python scripts/desk_data.py dist/feeds /tmp/desk_bench)
           python reviewed/research/refresh.py build dist/feeds
           sed -i 's/class="markets" hidden/class="markets"/g;s@C++ ENGINE / LOCAL@C++23 / WEBASSEMBLY@' dist/index.html
           sed -i "s/location.hostname.endsWith('github.io')/true/g" dist/app.js
@@ -99,6 +101,7 @@ jobs:
           pid=$!
           trap 'kill "$pid"' EXIT
           python reviewed/research/verify_markets.py http://127.0.0.1:8044/
+          python scripts/check_desk.py http://127.0.0.1:8044/
           python scripts/check_pages.py http://127.0.0.1:8044/
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
