@@ -59,7 +59,7 @@ jobs:
       - name: Build the public market analytics and verify both pages
         run: |
           (cd reviewed/research && bash build.sh)
-          python -m pip install Markdown==3.7 playwright httpx XlsxWriter==3.2.5
+          python -m pip install duckdb==1.4.3 numpy Markdown==3.7 playwright httpx XlsxWriter==3.2.5
           npm install --prefix "$RUNNER_TEMP/js" --ignore-scripts --no-audit --no-fund pyodide@0.27.7
           mkdir -p dist/runtime
           cp "$RUNNER_TEMP"/js/node_modules/pyodide/{pyodide.js,pyodide.asm.js,pyodide.asm.wasm,pyodide-lock.json,python_stdlib.zip} dist/runtime/
@@ -71,6 +71,8 @@ jobs:
             -sMODULARIZE=1 -sEXPORT_NAME=createPricing -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1 \
             -sEXPORTED_FUNCTIONS='["_analytics"]' -sEXPORTED_RUNTIME_METHODS='["ccall"]' -o dist/pricing.js
           python -m playwright install chromium
+          node scripts/test_oms.js
+          python scripts/test_warehouse.py
           python scripts/public_dashboard.py
           cp reviewed/research/{markets.html,markets.js,depth.js} dist/
           em++ src/order_demo.cpp -Ireviewed/src --no-entry -std=c++23 -O3 -fexceptions \
@@ -91,7 +93,10 @@ jobs:
           trap 'kill "$pid"' EXIT
           python reviewed/research/verify_markets.py http://127.0.0.1:8044/
           python scripts/check_desk.py http://127.0.0.1:8044/
+          python scripts/check_paper.py http://127.0.0.1:8044/
           python scripts/check_pages.py http://127.0.0.1:8044/
+      - name: Exercise local SQL and observability containers
+        run: bash ops/check.sh
       - name: Verify live Railway from the public Pages origin
         run: python scripts/check_railway.py
       - uses: actions/upload-artifact@v7

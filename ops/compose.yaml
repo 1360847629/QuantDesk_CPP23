@@ -1,0 +1,23 @@
+services:
+  sql:
+    build: .
+    ports: ["127.0.0.1:8050:8000"]
+    volumes: ["./feeds:/feeds:ro"]
+    restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:12.2.6
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: "${QD_PASSWORD:?Set a private Grafana password}"
+    volumes:
+      - ./datasource.yml:/etc/grafana/provisioning/datasources/qd.yaml:ro
+      - ./provider.yml:/etc/grafana/provisioning/dashboards/qd.yaml:ro
+      - ./dashboard.json:/var/lib/grafana/dashboards/qd.json:ro
+    restart: unless-stopped
