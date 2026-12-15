@@ -1,6 +1,13 @@
 """Local HTTP adapter. The numerical backtest runs only in the C++ executable."""
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import argparse,json,threading
+from pathlib import Path
+import sys
+
+# File-based loaders may omit the repository root from the module search path.
+root_dir = str(Path(__file__).resolve().parent)
+if root_dir not in sys.path:
+    sys.path.insert(0, root_dir)
 from research.backtest_service import ROOT, LIMIT, execute
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*a,**k):super().__init__(*a,directory=str(ROOT/'web'),**k)

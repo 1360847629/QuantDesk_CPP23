@@ -54,6 +54,7 @@ jobs:
           path: |
             start.sh
             Makefile
+            data/crypto.csv
             web/
             scripts/generate.py
             src/engine.cpp

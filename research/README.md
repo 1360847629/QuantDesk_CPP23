@@ -8,7 +8,7 @@ sudo apt install build-essential python3-dev python3-venv
 bash start.sh
 ```
 
-The launcher creates research/.venv, builds the CLI, regenerates synthetic demos,
+The launcher creates research/.venv, builds the CLI, creates the stock demo if missing,
 installs Python packages, compiles the pybind11 extension for the active interpreter,
 generates gRPC stubs and starts both servers. Stop with Ctrl+C. After setup, for a
 quick restart without rebuilding, run `research/.venv/bin/python research/app.py`
