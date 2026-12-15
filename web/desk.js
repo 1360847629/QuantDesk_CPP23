@@ -196,7 +196,7 @@ function architecture(){
  buttons.forEach(b=>b.onclick=()=>{buttons.forEach(x=>x.setAttribute('aria-pressed',x===b));$('#component').textContent=nodes[b.textContent]})
  buttons[0].click()
 }
-const tabs={'Overview':overview,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Architecture':architecture}
+const tabs={'Overview':overview,'Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Architecture':architecture}
 function openTab(name){
  dispose();dispose=redraw=()=>{}
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))
@@ -209,7 +209,7 @@ async function init(){
   if(!r.ok)throw Error(url)
   return r.json()
  }))
- data=d;h=history;ex=exchange;years=model.years
+ data=d;h=history;ex=exchange;years=model.years;daily=model.bars
  const stale=Date.now()-Date.parse(data.built)>36*3600000
  $('#stamp').textContent=(stale?'Refresh overdue · ':'Build · ')+data.built
  $('#tape').innerHTML=h.portfolio.symbols.map(symbol=>{
