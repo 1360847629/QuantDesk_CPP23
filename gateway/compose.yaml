@@ -1,0 +1,20 @@
+x-common: &common
+  build: .
+  user: "${QD_UID:-65534}:${QD_GID:-65534}"
+  volumes:
+    - "${QD_DIR:?Set QD_DIR}/state:/state"
+    - "${QD_DIR:?Set QD_DIR}/users.json:/run/secrets/users:ro"
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+services:
+  api:
+    <<: *common
+    ports: ["127.0.0.1:8060:8000"]
+  primary:
+    <<: *common
+    command: ["python", "service.py"]
+  standby:
+    <<: *common
+    command: ["python", "service.py"]
