@@ -93,3 +93,21 @@ def preview(form):
 <label>Limit USD <input name="limit" type="number" min="1" step=".01" value="100"></label>
 <label>Broker order UUID <input name="oid" maxlength="36"></label>
 <button>Check risk</button></form><p>For replace or cancel, use the original Alpaca order UUID. Symbol and side come from that order. Cancellations ignore quantity and price.</p>"""
+
+
+def telemetry(table,money):
+    from pathlib import Path
+    import json
+    try:
+        payload=json.loads((Path.home()/".quantdesk/stream.json").read_text())
+    except (FileNotFoundError,json.JSONDecodeError):
+        return "<p>Optional WebSocket collector offline. Run gateway/stream.py in a separate terminal.</p>"
+    now=time.time()
+    state="Connected" if payload["connected"] and 0<=now-payload["updated"]<=8 else "Offline / stale"
+    summary=table(["IEX socket","Events","Events/s · 10s","p95 age ms","Invalid","Duplicates","Errors","Local fills"],
+        [(state,payload["received"],payload["rate"],round(payload["p95"],1) if payload["p95"] is not None else "—",
+          payload["invalid"],payload["duplicates"],payload["errors"],payload["fills"] if payload["simulated"] else "Disabled")],"")
+    snapshot=table(["Symbol","Bid","Ask","Age (s)","Local signal"],
+        [(k,money(q[0]),money(q[1]),round(now-q[2],1),payload["signals"].get(k,"—") if state=="Connected" and now-q[2]<=5 else "—")
+         for k,q in payload["quotes"].items()],"Awaiting recent quotes")
+    return "<h2>Streaming diagnostics</h2>"+summary+snapshot+"<p>Event age includes clock offset. Local simulated fills are independent of Alpaca holdings.</p>"

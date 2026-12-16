@@ -76,7 +76,7 @@ def render(account, positions, orders, page="/", form=None):
         "No recent orders")
     interval=10 if page=="/quotes" else 60
     refresh=f'<meta http-equiv="refresh" content="{interval}">' if page!="/preview" else ""
-    content=(panels.watch(table,money) if page=="/quotes" else panels.preview(form)
+    content=(panels.section(lambda:panels.telemetry(table,money))+panels.watch(table,money) if page=="/quotes" else panels.preview(form)
              if page=="/preview" else panels.research(positions,account,table,money) if page=="/research" else "")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
