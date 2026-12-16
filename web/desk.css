@@ -31,3 +31,8 @@ article{background:linear-gradient(135deg,#111f31,#0e1826)}
 #comparison{display:grid;gap:14px}
 #view{min-width:0;grid-template-columns:minmax(0,1fr)}
 @media(max-width:1100px){.workarea{grid-template-columns:minmax(0,1fr);margin-top:15px;gap:14px}#tabs{display:flex;position:static;flex-wrap:wrap;gap:3px}#tabs button:nth-child(n){border:none;margin:0;padding:7px 8px}}
+
+#holdings{margin:14px 0}#holdings input{width:110px;padding:8px;color:white;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+#connection{font:13px monospace}#liveQuotes,#telemetry,#recent,#marks{margin:12px 0}
+#liveQuotes td:nth-child(2){color:var(--blue);font-weight:700}
+#sampleExport:disabled{opacity:.45}
