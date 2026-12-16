@@ -5,6 +5,8 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import panels
 import iex_feed
+import watchlist
+from urllib.parse import parse_qs
 import json
 import os
 import ssl
@@ -123,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        if self.path!="/preview" or not self.headers.get("Content-Length","").isdigit() or not 0<int(self.headers["Content-Length"])<=1024:
+        if self.path not in ("/preview","/watch") or not self.headers.get("Content-Length","").isdigit() or not 0<int(self.headers["Content-Length"])<=1024:
             self.send_error(405)
             return
         self.show(self.rfile.read(int(self.headers["Content-Length"])))
@@ -136,11 +138,32 @@ class Handler(BaseHTTPRequestHandler):
         hosts = {f"localhost:{PORT}",f"127.0.0.1:{PORT}"}
         if os.getenv("CODESPACE_NAME"):
             hosts.add(f'{os.environ["CODESPACE_NAME"]}-{PORT}.app.github.dev')
-        if self.headers.get("Host") not in hosts or page not in ("/","/quotes","/research","/preview","/live"):
+        if self.headers.get("Host") not in hosts or page not in ("/","/quotes","/research","/preview","/live","/watch"):
             self.send_error(404)
             return
         try:
-            body = live_page().encode() if page=="/live" else render(*snapshot(),page=page,form=form).encode()
+            if page=="/watch" and iex_feed.engine:
+                error=""
+                if form is not None:
+                    data=parse_qs(form.decode())
+                    if data.get("token")!=[watchlist.TOKEN]:
+                        self.send_error(403)
+                        return
+                    try:
+                        iex_feed.change(watchlist.edit(iex_feed.WATCH,data))
+                    except ValueError:
+                        error="Check the ticker, keep 1–30 symbols and retry with the current list."
+                    else:
+                        self.send_response(303)
+                        self.send_header("Location","/watch")
+                        self.end_headers()
+                        return
+                body=watchlist.editor(iex_feed.WATCH,error).encode()
+            elif page=="/watch":
+                self.send_error(404)
+                return
+            else:
+                body = live_page().encode() if page=="/live" else render(*snapshot(),page=page,form=form).encode()
             status = 200
         except (OSError, http.client.HTTPException, ValueError, InvalidOperation, KeyError, TypeError, AttributeError):
             status = 503

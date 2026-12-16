@@ -38,9 +38,23 @@ Use one private instance. Stop any other IEX subscriber on this account first. F
 ```sh
 python3 -m venv ~/.quantdesk-iex
 ~/.quantdesk-iex/bin/python -m pip install websockets==15.0.1
-g++ -std=c++23 -O3 -Wall -Wextra -Werror -fPIC -shared gateway/quote_engine.cpp -o gateway/quote_engine.so
+g++ -std=c++23 -O3 -Wall -Wextra -Werror -pthread -fPIC -shared gateway/quote_engine.cpp -o gateway/quote_engine.so
 ~/.quantdesk-iex/bin/python -B -m unittest discover -s gateway -p test_iex_feed.py
 ~/.quantdesk-iex/bin/python -I -B gateway/dashboard.py --stream
 ```
 
-Open Live IEX on private port 8765. The socket receives trades and quotes continuously and the display refreshes every two seconds. Without --stream this page uses REST. One connection per dashboard, in-memory state only, no execution. A disconnect clears the current book and retries with backoff. No missed-event backfill. Session counts include symbols seen even if stale. The C++23 library computes microprice, spread and imbalance using the latest valid top of book and reports nearest-rank receipt ages over up to 4,096 quotes. These times include clock offset and are not matching engine timings.
+Open Live IEX on private port 8765. The socket receives trades and quotes continuously and the display refreshes every two seconds. Without --stream this page uses REST. One connection per dashboard, in-memory prices, no execution. A disconnect clears the current book and retries with backoff. No missed-event backfill. Session counts include symbols seen even if stale. The C++23 library computes microprice, spread and imbalance using the latest valid top of book and reports nearest-rank receipt ages over up to 4,096 quotes. These times include clock offset and are not matching engine timings.
+
+## Custom IEX watchlist and native benchmark
+
+In Live IEX choose Search stocks & edit watchlist. Search the active US equity directory, select a ticker, and click Add ticker. Remove with × or restore the original list. Only the shared stream changes. The 1–30 ticker selection persists in ~/.quantdesk/watchlist.json. Changing it clears old prices and statistics and updates subscriptions on the same socket. There is no backfill during changes. A listed ticker may have no IEX activity.
+
+The feed thread submits validated quotes to a bounded single-producer single-consumer queue with lock-free atomic indices. A C++ worker calculates metrics. It parks while idle. A full queue applies backpressure. Snapshot reads drain the queue under the producer lock. Python handles network traffic and trades. The complete pipeline is not lock-free.
+
+Run from the repository root
+
+```sh
+g++ -std=c++23 -pthread -O3 gateway/quote_bench.cpp -o /tmp/qd-bench && /tmp/qd-bench
+```
+
+This checks 500,000 synthetic updates across 30 slots after warmup. Throughput covers the full run. Percentiles cover only the final 4,096 updates from enqueue attempt through computation, including scheduling and queue delays. They exclude network, parsing and display time.

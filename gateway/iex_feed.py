@@ -7,7 +7,8 @@ import threading
 import time
 import math
 import controls
-from panels import WATCH
+import watchlist
+WATCH = watchlist.DEFAULT
 
 URL = "wss://stream.data.alpaca.markets/v2/iex"
 lock = threading.Lock()
@@ -28,21 +29,36 @@ def configure():
     lib.percentiles.argtypes = [ct.POINTER(ct.c_double)]
     lib.percentiles.restype = ct.c_uint
     lib.reset_feed.restype = None
-    assert len(WATCH)==12
+    lib.processing_us.argtypes = lib.percentiles.argtypes
+    lib.processing_us.restype = ct.c_uint
     engine = lib
 
 
-def reset(status):
-    global state,count
+def change(items):
+    global WATCH
+    items=watchlist.validate(items)
+    watchlist.save(items)
     with lock:
-        quotes.clear()
-        trades.clear()
-        engine.reset_feed()
-        count=0
-        state=status
+        if WATCH!=items:
+            WATCH=items
+            clear("Updating subscriptions")
 
 
-def event(m,now):
+def reset(status):
+    with lock:
+        clear(status)
+
+
+def clear(status):
+    global state,count
+    quotes.clear()
+    trades.clear()
+    engine.reset_feed()
+    count=0
+    state=status
+
+
+def event(m,now,active=None):
     global count
     s=m.get("S")
     kind=m.get("T")
@@ -52,6 +68,8 @@ def event(m,now):
     if not math.isfinite(ts) or ts>now+1:
         return
     with lock:
+        if s not in WATCH or (active is not None and active!=WATCH):
+            return
         book=quotes if kind=="q" else trades
         if s in book and ts<book[s][0]:
             return
@@ -82,19 +100,40 @@ def session(ws):
                             secret=os.environ["QD_PAPER_SECRET_KEY"].strip())))
     if receive()[0].get("msg")!="authenticated":
         raise ValueError()
-    ws.send(json.dumps(dict(action="subscribe",quotes=WATCH,trades=WATCH)))
-    batch=receive()
-    if not any(x.get("T")=="subscription" and all(set(WATCH)<=set(x.get(k,[])) for k in ("quotes","trades")) for x in batch):
-        raise ValueError()
-    with lock:
-        state="Subscribed"
+    active=()
     while True:
+        target=WATCH
+        if active!=target:
+            held=set(active)
+            for action,symbols in (("unsubscribe",held-set(target)),("subscribe",set(target)-held)):
+                if not symbols:
+                    continue
+                tickers=sorted(symbols)
+                ws.send(json.dumps(dict(action=action,quotes=tickers,trades=tickers)))
+                held=held-symbols if action=="unsubscribe" else held|symbols
+                deadline=time.monotonic()+10
+                while True:
+                    batch=receive()
+                    if any(x.get("T")=="subscription" and all(set(x.get(k,[]))==held
+                           for k in ("quotes","trades")) for x in batch):
+                        for m in batch:
+                            event(m,time.time(),target)
+                        break
+                    if time.monotonic()>deadline:
+                        raise TimeoutError()
+            active=target
+        with lock:
+            if WATCH==active:
+                state="Subscribed"
+        try:
+            batch=json.loads(ws.recv(timeout=.5))
+        except TimeoutError:
+            continue
         now=time.time()
         for m in batch:
             if m.get("T")=="error":
                 raise ValueError()
-            event(m,now)
-        batch=json.loads(ws.recv())
+            event(m,now,active)
 
 
 def worker(connect):
@@ -118,6 +157,8 @@ def worker(connect):
 
 def start():
     from websockets.sync.client import connect
+    global WATCH
+    WATCH=watchlist.load()
     configure()
     threading.Thread(target=worker,args=(connect,),daemon=True).start()
 
@@ -140,9 +181,13 @@ def view(table):
             rows.append([s,*fields,age,trade])
         p=(ct.c_double*4)()
         n=engine.percentiles(p)
-        label=f"{state} · {len(quotes)}/12 quotes · {len(trades)}/12 trades seen · {count} events · {attempts} retries"
+        cpu=(ct.c_double*4)()
+        engine.processing_us(cpu)
+        label=f"{state} · {len(quotes)}/{len(WATCH)} quotes · {len(trades)}/{len(WATCH)} trades seen · {count} events · {attempts} retries"
     latency=" · ".join(f"P{k} {v:.2f} ms" for k,v in zip([50,90,99,99.9],p)) if n else "Waiting for quotes"
-    return (f"<p>WebSocket · {label}</p><p>Quote age at receipt · {n} samples · {latency}</p>"
+    timing=" · ".join(f"P{k} {v:.2f} µs" for k,v in zip([50,90,99,99.9],cpu)) if n else "Waiting"
+    return (f'<a href="/watch">Search stocks &amp; edit watchlist</a><p>C++ queue to calculation · {timing}</p>'
+            f"<p>WebSocket · {label}</p><p>Quote age at receipt · {n} samples · {latency}</p>"
             "<p>Includes clock skew, feed and network delays. Values older than 30 seconds are hidden. "
             "Microprice weights the ask by bid size and the bid by ask size.</p>"+
             table(["Symbol","Bid","Bid lots","Ask","Ask lots","Spread","Imbalance","Microprice","Quote age","Trade × shares (age)"],rows,""))
