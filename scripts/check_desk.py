@@ -132,3 +132,6 @@ with sync_playwright() as p:
         print('Verified live Coinbase snapshot + incremental depth',live.locator('#feed').inner_text())
     live.screenshot(path='workstation.png',full_page=True)
     browser.close()
+
+import subprocess
+subprocess.run([sys.executable, "scripts/test_hft.py", sys.argv[1]], check=True)

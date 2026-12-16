@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HFT Research Lab · QuantDesk</title><link rel="stylesheet" href="desk.css">
+<style>article p{margin:12px 0}
+main{max-width:1190px}article{min-width:0;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:15px 0}
+h1{font-size:clamp(26px,4vw,42px);margin:3px 0}h2{font-size:17px;margin:0 0 12px}
+main>div:first-child{margin:26px 0 14px}p,label{color:var(--dim)}
+button,input,select{padding:9px;border:1px solid #405471;background:#101c2c;color:white;border-radius:6px;max-width:100%}
+button{cursor:pointer}#live{background:var(--up);color:#081522;font-weight:bold}
+input[type=number]{width:80px}input[type=file]{width:220px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:14px 0}
+.stats b{display:block;color:white;font-size:19px}.stats div{color:var(--dim)}
+.line{display:flex;justify-content:space-between;gap:5px;padding:4px;font:13px/1.55 monospace}
+#chart{width:100%;height:90px}#state{color:#ffce81}#state.active{color:var(--up)}
+@media(max-width:740px){.grid{grid-template-columns:1fr}article{padding:12px}}
+</style>
+<header><a class="brand" href="desk.html"><i>Q</i> QuantDesk</a><nav><a href="desk.html">Workstation</a><a href="index.html">Backtest</a><a href="https://github.com/1360847629/QuantDesk_CPP23">GitHub ↗</a></nav></header>
+<main>
+<div class="row"><div><small>MICROSTRUCTURE / BTC–USD</small><h1>HFT Research Lab</h1></div><strong id="state" role="status"></strong></div>
+<article>
+<div class="group"><button id="live">Connect Coinbase</button><button id="stop">Pause</button><button id="demo">Synthetic demo</button><button id="save">Save ticks ↓</button><label>Load ticks <input id="file" type="file" accept=".json"></label></div>
+<p id="info"></p>
+<div class="stats" id="metrics"></div>
+<svg id="chart" viewBox="0 0 800 90" preserveAspectRatio="none" aria-label="Midprice over the last 120 received events"><polyline id="trace" fill="none" stroke="#52e2bf" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+<small id="range"></small>
+</article>
+<div class="grid">
+<article><h2>Level 2 depth · BTC</h2><div id="book"></div><p>Imbalance = (bid size − ask size) / total size across five levels per side. Positive values indicate heavier bids.</p></article>
+<article><h2>Trade tape · maker side</h2><div id="prints"></div><p>UTC receipt time · price in USD · size in BTC. The public feed batches depth updates. Trade messages can arrive out of order or be missed.</p></article>
+</div>
+<article><div class="row"><h2>Market making · simulated</h2><button id="replay">Replay captured ticks</button></div>
+<div class="group">
+<label>Offset, ticks <input type="number" id="offset" min="0" max="5000" value="0"></label>
+<label>Delay, ms <input type="number" id="delay" min="0" max="5000" value="50"></label>
+<label>Fee, bps <input type="number" id="fee" min="0" max="500" step=".1" value="1"></label>
+<label>Slip, bps <input type="number" id="slip" min="0" max="500" step=".1" value="0.1"></label>
+</div><div class="stats" id="results"></div>
+<p>Price changes and fills trigger requoting on depth updates. Each refresh schedules two 0.001 BTC quotes outside or at the best prices ($0.01 tick). At each trade, the latest eligible quotes can fill up to the printed size. Remaining size expires on replacement. Inventory limit ±0.005 BTC. Fill rate counts filled volume over activated quote volume. Net P&amp;L marks inventory at midpoint and deducts fees and slippage. No queue priority or market impact. Replay uses receipt times and current settings. No orders are sent.</p></article>
+<div class="grid"><article><h2>C++23 matching latency</h2><div id="latency">Loading build measurements…</div><div id="ring"></div></article>
+<article><h2>Imbalance calculation · C++ vs Python</h2><div id="compare"></div><p>Separate local benchmark using identical synthetic size pairs. Median of nine timed passes after warmup, excluding input and compilation. Both implementations check against the same sum. Results depend on hardware and runtime.</p><a class="up" href="https://github.com/1360847629/QuantDesk_CPP23/blob/main/scripts/compare_hft.py">Reproduce benchmark ↗</a></article></div>
+</main><script src="hft.js"></script></html>
