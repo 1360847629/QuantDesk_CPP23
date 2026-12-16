@@ -20,3 +20,23 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/calculate" --json '{"mode":"Bonds","values":[-1,5,10]}')" = 422
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/backtest")" = 404
           curl -fsS "$url/openapi.json" | jq -e '.paths["/calculate"].post != null'
+
+      - name: Compare cold imports and verify local Excel support
+        run: |
+          docker run --rm -i --memory 512m --cpus 0.5 quantdesk python - <<'PY'
+          import subprocess, sys
+
+          def peak(module):
+              program = f"import resource, {module}; print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)"
+              return int(subprocess.check_output([sys.executable, "-c", program]))
+
+          lean = peak("cloud_api")
+          full = peak("app, cloud_api")
+          print(f"Cold import peak KiB: cloud={lean}, full={full}")
+          import cloud_api
+          assert not {"numpy", "openpyxl", "routes", "backtest_service"}.intersection(sys.modules)
+          import app
+          data = app.Calculation(mode="Bonds", values=[5, 5, 10])
+          assert abs(app.run(data)["metrics"]["Price"] - 100) < 1e-6
+          assert app.excel(data).body.startswith(b"PK")
+          PY

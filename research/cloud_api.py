@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from google.protobuf.json_format import MessageToDict
 from google.protobuf.struct_pb2 import Struct
-import app as lab
+import pricing_core as lab
 
 @asynccontextmanager
 async def lifespan(api):
