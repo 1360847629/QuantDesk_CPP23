@@ -190,6 +190,7 @@ function switchMarket(){
  const venue=['SPY','IWM','DIA'].includes(name)?'AMEX':'NASDAQ';
  const symbol=venue+':'+name;
  el('ticker').textContent=name+' · '+venue+' · 1 minute';
+ el('lookup').textContent=name;
  el('external').href='https://www.tradingview.com/chart/?symbol='+encodeURIComponent(symbol);
  el('daily').textContent='';
  fetch('feeds/desk.json').then(r=>r.json()).then(data=>{

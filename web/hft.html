@@ -25,6 +25,7 @@ input[type=number]{width:80px}input[type=file]{width:220px}
 <span id="mode">Crypto · Level 2 + simulated fills</span></div>
 <article id="equity" hidden>
 <h2 id="ticker"></h2><p>TradingView · USD · Prices may be delayed. Check the chart timestamp and session. No equity order book or simulated fills.</p>
+<div class="group"><a class="up" id="cboe" href="https://www.cboe.com/markets/us/equities/market-statistics/book-viewer" target="_blank" rel="noopener noreferrer">Open Cboe Book Viewer ↗</a><span>Enter <strong id="lookup"></strong> there to see bids, asks and trades on the selected Cboe exchange.</span></div>
 <div id="daily" class="stats"></div>
 <div id="widget" style="height:490px"></div>
 <p><a class="up" target="_blank" rel="noopener noreferrer" id="external">Open chart on TradingView ↗</a> · <a href="https://github.com/1360847629/QuantDesk_CPP23/blob/main/gateway/DASHBOARD.md">Private Alpaca IEX quote setup ↗</a></p>
@@ -50,4 +51,4 @@ input[type=number]{width:80px}input[type=file]{width:220px}
 <p>Price changes and fills trigger requoting on depth updates. Each refresh schedules two 0.001 <span class="base">BTC</span> quotes outside or at the best prices ($0.01 simulation tick). At each trade, the latest eligible quotes can fill up to the printed size. Remaining size expires on replacement. Inventory limit ±0.005 <span class="base">BTC</span>. Fill rate counts filled volume over activated quote volume. Net P&amp;L marks inventory at midpoint and deducts fees and slippage. No queue priority or market impact. Replay restarts from the first buffered depth frame using receipt times and current settings. Only the latest 9,500–10,000 events are retained during long sessions. No orders are sent.</p></article>
 </div><div class="grid"><article><h2>C++23 matching latency</h2><div id="latency">Loading build measurements…</div><div id="ring"></div></article>
 <article><h2>Imbalance calculation · C++ vs Python</h2><div id="compare"></div><p>Separate local benchmark using identical synthetic size pairs. Median of nine timed passes after warmup, excluding input and compilation. Both implementations check against the same sum. Results depend on hardware and runtime.</p><a class="up" href="https://github.com/1360847629/QuantDesk_CPP23/blob/main/scripts/compare_hft.py">Reproduce benchmark ↗</a></article></div>
-</main><script src="hft.js?v=markets2"></script></html>
+</main><script src="hft.js?v=markets3"></script></html>

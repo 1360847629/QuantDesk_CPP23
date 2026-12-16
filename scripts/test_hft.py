@@ -44,12 +44,16 @@ with sync_playwright() as p:
     for symbol in ['AAPL','MSFT','NVDA','TSLA','AMZN','META','GOOGL','SPY','QQQ','IWM','DIA']:
         page.select_option('#instrument',symbol)
         assert page.locator('#equity').is_visible() and not page.locator('#cryptoPanel').is_visible()
+        assert page.inner_text('#lookup')==symbol
+        assert page.locator('#cboe').is_visible()
+        assert page.locator('#cboe').get_attribute('href')=='https://www.cboe.com/markets/us/equities/market-statistics/book-viewer'
         assert symbol in page.locator('#widget iframe').get_attribute('srcdoc')
         assert page.evaluate('!socket && !events.length')
     for symbol in ['ETH','LTC','SOL','BTC']:
         page.select_option('#instrument',symbol+'-USD')
         assert page.evaluate('product')==symbol+'-USD'
         assert page.locator('#cryptoPanel').is_visible()
+        assert not page.locator('#cboe').is_visible()
         assert symbol in page.locator('.base').first.inner_text()
     assert not errors,errors
     real=browser.new_page()

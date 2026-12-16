@@ -64,7 +64,9 @@ def watch(table,money):
             bid,ask=c.dec(q["bp"]),c.dec(q["ap"])
             state="Recent" if 0<=age<=30 and 0<bid<=ask else "Stale / invalid"
             rows.append([symbol,money(bid),money(ask),money(ask-bid),q["t"],state])
-        return table(["Symbol","Bid","Ask","Spread","Quote time (UTC)","Status"],rows,"")
+        recent=sum(row[-1]=="Recent" for row in rows)
+        summary=f"<p>Alpaca IEX responded · {recent} of {len(WATCH)} symbols have valid quotes from the last 30 seconds.</p>"
+        return summary+table(["Symbol","Bid","Ask","Spread","Quote time (UTC)","Status"],rows,"")
     return '<h2>IEX quotes · 10-second polling</h2><p>Top of book only · single venue · prices can be stale outside trading hours.</p>'+section(latest)
 
 
