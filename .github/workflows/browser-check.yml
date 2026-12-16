@@ -59,7 +59,7 @@ jobs:
       - name: Build the public market analytics and verify both pages
         run: |
           (cd reviewed/research && bash build.sh)
-          python -m pip install duckdb==1.4.3 numpy Markdown==3.7 playwright httpx XlsxWriter==3.2.5
+          python -m pip install reportlab duckdb==1.4.3 numpy Markdown==3.7 playwright httpx XlsxWriter==3.2.5
           npm install --prefix "$RUNNER_TEMP/js" --ignore-scripts --no-audit --no-fund pyodide@0.27.7
           mkdir -p dist/runtime
           cp "$RUNNER_TEMP"/js/node_modules/pyodide/{pyodide.js,pyodide.asm.js,pyodide.asm.wasm,pyodide-lock.json,python_stdlib.zip} dist/runtime/
@@ -85,6 +85,11 @@ jobs:
           python reviewed/research/test_markets.py
           g++ -O3 -std=c++23 -pthread -Ireviewed/src src/desk_bench.cpp -o /tmp/desk_bench
           python scripts/desk_data.py dist/feeds /tmp/desk_bench || (sleep 15 && python scripts/desk_data.py dist/feeds /tmp/desk_bench)
+          node scripts/test_execution.js
+          python scripts/test_brief.py
+          python scripts/brief.py dist/feeds
+          g++ -O3 -std=c++23 -Wall -Wextra -Werror -pthread src/handoff.cpp -o /tmp/handoff
+          /tmp/handoff > dist/feeds/handoff.json
           python reviewed/research/refresh.py build dist/feeds
           sed -i 's/class="markets" hidden/class="markets"/g;s@C++ ENGINE / LOCAL@C++23 / WEBASSEMBLY@' dist/index.html
           sed -i "s/location.hostname.endsWith('github.io')/true/g" dist/app.js

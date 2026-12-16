@@ -1,0 +1,2 @@
+websockets==16.0
+psycopg[binary]==3.2.13

@@ -48,7 +48,17 @@ with sync_playwright() as pw:
     p.get_by_role('button',name='Check health').click()
     check('#result','Healthy')
     check('#samples','100.0%')
+    check('#handoff','200,000')
     for width in (390,1440):
+        p.set_viewport_size(dict(width=width,height=900))
+        p.get_by_role('button',name='Execution',exact=True).click()
+        check('#comparison','TWAP')
+        p.select_option('#execMethod','Iceberg')
+        check('#fills','Iceberg')
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        p.get_by_role('button',name='Forecast',exact=True).click()
+        check('#forecast','Model MAE')
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
         p.set_viewport_size(dict(width=width,height=900))
         for name,label in [('Watchlist','SPY / QQQ'),('Portfolio','95% daily CVaR')]:
             p.get_by_role('button',name=name,exact=True).click()
