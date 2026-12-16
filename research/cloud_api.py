@@ -1,5 +1,8 @@
 """Public, bounded analytics gateway. gRPC stays on loopback."""
 import math
+import asyncio
+import os
+import crypto_monitor
 from contextlib import asynccontextmanager
 import grpc
 from fastapi import FastAPI, HTTPException, Request
@@ -15,7 +18,15 @@ async def lifespan(api):
     try:
         async with grpc.aio.insecure_channel(f"127.0.0.1:{port}") as channel:
             api.state.rpc = lab.rpc.LabStub(channel)
-            yield
+            monitor = crypto_monitor.Monitor() if os.getenv("QD_CRYPTO_MONITOR", "1") == "1" else None
+            api.state.monitor = monitor
+            task = asyncio.create_task(monitor.run()) if monitor else None
+            try:
+                yield
+            finally:
+                if task:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
     finally:
         server.stop(1).wait()
 
@@ -59,3 +70,10 @@ async def calculate(data: Model):
     if any(isinstance(v,str) and (len(v)>2048 or v.count(",")>255) for v in data.values):
         raise HTTPException(422,"Vector limit exceeded")
     return await invoke(data.model_dump())
+
+@api.get("/api/crypto/status")
+async def crypto_status():
+    """Last observed trade prices, not executable bids or asks."""
+    monitor = api.state.monitor
+    return JSONResponse(monitor.status() if monitor else {"status": "disabled"},
+                        headers={"Cache-Control": "no-store"})
