@@ -12,6 +12,12 @@ with sync_playwright() as p:
         close(){}
     }""")
     page.goto(sys.argv[1]+'hft.html')
+    assert page.evaluate("!!window.mock && events.length===0 && !depth")
+    page.evaluate("mock.onclose()")
+    assert 'unavailable' in page.inner_text('#state')
+    assert page.evaluate("!depth && !events.length")
+    page.click('#demo')
+    assert 'Synthetic' in page.inner_text('#state')
     page.click('#stop')
     for width in [375,1280]:
         page.set_viewport_size(dict(width=width,height=800))
@@ -35,4 +41,13 @@ with sync_playwright() as p:
     page.wait_for_timeout(250)
     assert before==page.inner_text('#results')
     assert not errors,errors
+    real=browser.new_page()
+    real.goto(sys.argv[1]+'hft.html')
+    from playwright.sync_api import TimeoutError
+    try:
+        real.wait_for_function("events.some(e=>e[1]==='T') && events.filter(e=>e[1]==='D').length>1",timeout=15000)
+    except TimeoutError:
+        print("HFT live probe incomplete",real.inner_text('#state'),real.inner_text('#info'))
+    else:
+        print("Verified HFT live Coinbase BTC-USD depth, updates and trades",real.inner_text('#info'))
     browser.close()

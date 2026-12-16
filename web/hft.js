@@ -11,7 +11,7 @@ function pause(message){
  const old=socket;socket=null;
  if(old)old.close();
  el('state').className='';
- el('state').textContent=message;
+ el('state').textContent=message;dirty=true;
 }
 function reset(name){
  pause(name);source=name;events=[];depth=null;trades=[];mids=[];dirty=true;
@@ -48,7 +48,12 @@ function ingest(e){
  }
  mids.push((depth[2][0][0]+depth[3][0][0])/2);
  if(mids.length>120)mids.shift();
- if(events.length>=10000)pause('10,000 events · capture complete');
+ if(events.length>10000){
+  // Keep replay bounded and start every export with a complete depth frame.
+  const start=events.findIndex((row,i)=>i>=500 && row[1]==='D');
+  if(start<0)events.splice(1,500);
+  else events.splice(0,start);
+ }
 }
 function replay(){
  const data=events;
@@ -70,7 +75,7 @@ function demo(){
  for(let j=0;j<20;j++)step();
  timer=setInterval(step,200);
 }
-el('demo').onclick=demo;
+el('demo').onclick=()=>{el('live').textContent='Connect Coinbase';demo()};
 function valid(n){return Number.isFinite(n)&&n>0&&n<1e10}
 function levels(x,dir){
  return Array.isArray(x)&&x.length>0&&x.length<=5&&x.every((r,i)=>Array.isArray(r)&&r.length===2&&r.every(valid)&&(!i||dir*(r[0]-x[i-1][0])>0));
@@ -99,6 +104,8 @@ el('save').onclick=()=>{
 };
 el('live').onclick=()=>{
  reset('Coinbase BTC-USD');
+ el('state').textContent='Connecting to Coinbase…';
+ el('live').textContent='Reconnect Coinbase';
  const books=[new Map(),new Map()],seen=new Set();
  last=bookTime=Date.now();
  const fail=()=>pause('Feed unavailable · paused, reconnect to retry');
@@ -116,6 +123,7 @@ el('live').onclick=()=>{
    let e;
    if(m.type==='match'&&depth){
     if(seen.has(m.trade_id))return;
+    if(seen.size>=10000)seen.delete(seen.values().next().value);
     seen.add(m.trade_id);e=[t,'T',m.side,+m.price,+m.size];
    }else if(m.type==='snapshot'||(m.type==='l2update'&&depth)){
     if(m.type==='snapshot'){
@@ -144,7 +152,7 @@ el('live').onclick=()=>{
 };
 function render(){
  if(!dirty)return;dirty=false;
- el('info').textContent=source+' · '+events.length+' events · '+(depth?'Last depth '+new Date(depth[0]).toISOString():'Waiting for a depth snapshot');
+ el('info').textContent=source+' · '+events.length+' buffered events · '+(depth?'Last depth '+new Date(depth[0]).toISOString():socket?'Waiting for a depth snapshot':'No depth available');
  if(!depth){
   for(const id of ['book','prints','range','metrics','results'])el(id).textContent='';
   el('trace').setAttribute('points','');return;
@@ -159,7 +167,7 @@ function render(){
  el('range').textContent='MIDPRICE · LAST '+mids.length+' EVENTS · $'+fmt(low)+' – $'+fmt(high);
  stats('results',[['Net P&L · USD',fmt(sim.cash+sim.pos*mid-sim.cost,4)],['Inventory · BTC',fmt(sim.pos,6)],['Filled · BTC',fmt(sim.volume,6)],['Fill rate',sim.offered?fmt(100*sim.volume/sim.offered,1)+'%':'—'],['Costs · USD',fmt(sim.cost,4)]]);
 }
-setInterval(render,150);demo();render();
+setInterval(render,150);el('live').click();render();
 function report(file,id,show){
  fetch(file).then(r=>r.json()).then(show).catch(()=>el(id).textContent='Measurements unavailable.');
 }
