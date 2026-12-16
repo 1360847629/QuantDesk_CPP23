@@ -1,5 +1,7 @@
 # QuantDesk | Quantitative research workstation
 
+[IEX capture, PostgreSQL, execution and three technical case studies](docs/stream-research.md)
+
 [Trading, experiments, private journal import and monitoring](docs/paper.md)
 
 C++23 · Python · WebAssembly · FastAPI · gRPC · GitHub Actions

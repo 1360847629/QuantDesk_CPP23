@@ -1,6 +1,11 @@
 from datetime import datetime,timezone
 import os
 import unittest
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch,Mock
+import stream
 from stream import Collector,DDL,flush
 
 
@@ -22,6 +27,54 @@ class Capture(unittest.TestCase):
                 c.reset()
                 self.assertAlmostEqual(c.nav(),99999.99)
                 self.assertFalse(c.pending)
+
+    def test_session(self):
+        replies=[[{"T":"success","msg":"connected"}],[{"T":"success","msg":"authenticated"}],
+                 [{"T":"subscription","quotes":stream.NAMES,"trades":stream.NAMES},
+                  dict(T="t",S="SPY",t=datetime.now(timezone.utc).isoformat(),p=100,s=5)]]
+        with TemporaryDirectory() as folder, patch.object(stream,"ROOT",Path(folder)), \
+            patch.dict(os.environ,{"QD_PAPER_KEY_ID":"dummy","QD_PAPER_SECRET_KEY":"mock"},clear=True), \
+            patch("websockets.sync.client.connect") as connect:
+            socket=connect.return_value.__enter__.return_value
+            socket.recv.side_effect=[json.dumps(r) for r in replies]+[KeyboardInterrupt()]
+            old=os.umask(0o077)
+            try:
+                with self.assertRaises(KeyboardInterrupt):
+                    stream.run(False)
+            finally:
+                os.umask(old)
+            self.assertEqual(connect.call_args.args[0],"wss://stream.data.alpaca.markets/v2/iex")
+            self.assertEqual([json.loads(m.args[0])["action"] for m in socket.send.call_args_list],["auth","subscribe"])
+            text=(Path(folder)/"stream.json").read_text()
+            self.assertEqual(json.loads(text)["received"],1)
+            self.assertNotIn("dummy",text)
+            self.assertNotIn("mock",text)
+
+    def test_socket_replay(self):
+        from websockets.sync.server import serve
+        from threading import Thread
+        def provider(ws):
+            ws.send('[{"T":"success","msg":"connected"}]')
+            if json.loads(ws.recv(timeout=3))["action"]!="auth":return
+            ws.send('[{"T":"success","msg":"authenticated"}]')
+            sub=json.loads(ws.recv(timeout=3))
+            ws.send(json.dumps([dict(T="subscription",quotes=sub["quotes"],trades=sub["trades"]),
+                                quote(1),quote(2),quote(2)]))
+        with serve(provider,"127.0.0.1",0) as srv, TemporaryDirectory() as folder:
+            thread=Thread(target=srv.serve_forever,daemon=True)
+            thread.start()
+            try:
+                with patch.object(stream,"ROOT",Path(folder)), \
+                     patch.object(stream,"URL",f"ws://127.0.0.1:{srv.socket.getsockname()[1]}"), \
+                     patch.dict(os.environ,{"QD_PAPER_KEY_ID":"fixture","QD_PAPER_SECRET_KEY":"fixture"},clear=True), \
+                     patch.object(stream,"time",Mock(time=lambda:1800000003,time_ns=lambda:1,monotonic=__import__("time").monotonic,sleep=Mock(side_effect=KeyboardInterrupt))):
+                    with self.assertRaises(KeyboardInterrupt):stream.collect(False)
+                    doc=json.loads((Path(folder)/"stream.json").read_text())
+                    self.assertEqual((doc["received"],doc["duplicates"],doc["errors"]),(2,1,1))
+                    self.assertFalse(doc["connected"])
+            finally:
+                srv.shutdown()
+                thread.join(3)
 
     def test_validation(self):
         c=Collector()

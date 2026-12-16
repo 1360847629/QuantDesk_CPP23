@@ -39,6 +39,7 @@ class Collector:
         self.held=set()
         self.marks={}
         self.fills=[]
+        self.archived=0
         self.day=None
         self.reset()
 
@@ -98,11 +99,11 @@ class Collector:
             if side=="buy" and s not in self.held and not self.stopped and ask<=1000 and self.cash-ask>=95000 and gross+ask<=5000 and all(k in self.quotes and now-self.quotes[k][2]<=5 for k in self.held):
                 self.held.add(s)
                 self.cash-=ask
-                self.fills.append((self.session,len(self.fills),date,s,side,ask,self.cash))
+                self.fills.append((self.session,self.archived+len(self.fills),date,s,side,ask,self.cash))
             elif side=="sell" and s in self.held and bid<=1000:
                 self.held.remove(s)
                 self.cash+=bid
-                self.fills.append((self.session,len(self.fills),date,s,side,bid,self.cash))
+                self.fills.append((self.session,self.archived+len(self.fills),date,s,side,bid,self.cash))
         v=self.series[s]
         if ts-self.previous.get(s,ts)>5:v.clear()
         self.previous[s]=ts
@@ -121,7 +122,7 @@ class Collector:
         return dict(updated=now,connected=connected,quotes=self.quotes,received=self.count,
                     invalid=self.invalid,duplicates=self.duplicates,errors=self.errors,
                     rate=len(self.times)/10,p95=sorted(self.delay)[math.ceil(.95*len(self.delay))-1] if self.delay else None,
-                    simulated=self.simulate,fills=len(self.fills),signals={k:v[0] for k,v in self.pending.items()})
+                    simulated=self.simulate,fills=self.archived+len(self.fills),signals={k:v[0] for k,v in self.pending.items()})
 
 
 def publish(c,connected):
@@ -137,17 +138,24 @@ def flush(db,rows,c,offset):
             if c.fills[offset:]:
                 cursor.executemany("INSERT INTO qd_fills VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",c.fills[offset:])
     rows.clear()
+    if len(c.fills)>1000:
+        c.archived+=len(c.fills)
+        c.fills.clear()
     return len(c.fills)
 
 
 def run(simulate):
     import fcntl
-    from websockets.sync.client import connect
-    from websockets.exceptions import WebSocketException
     os.umask(0o077)
     ROOT.mkdir(exist_ok=True)
-    lock=(ROOT/"stream.lock").open("a")
-    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    with (ROOT/"stream.lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        collect(simulate)
+
+
+def collect(simulate):
+    from websockets.sync.client import connect
+    from websockets.exceptions import WebSocketException
     credentials=dict(action="auth",key=os.environ["QD_PAPER_KEY_ID"].strip(),
                      secret=os.environ["QD_PAPER_SECRET_KEY"].strip())
     db=None
