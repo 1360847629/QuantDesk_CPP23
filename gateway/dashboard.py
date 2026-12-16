@@ -92,10 +92,29 @@ article{{padding:18px;flex:1 1 195px;overflow-wrap:anywhere}}strong{{display:blo
 td,th{{padding:14px;border-bottom:1px solid #23364d}}td:first-child,th:first-child{{text-align:left}}
 nav,form{{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px}}input,select,button{{display:block;border:1px solid #42617c;border-radius:6px;padding:10px;background:#162639;color:white;max-width:100%}}button{{align-self:end;background:#65e6c6;color:#081222;cursor:pointer}}
 </style><main><header><b>QuantDesk &nbsp; / &nbsp; Private portfolio</b><small>ALPACA PAPER · READ ONLY</small></header>
-<nav><a href="/">Overview</a><a href="/quotes">Market watch</a><a href="/research">Risk & signals</a><a href="/preview">Order preview</a></nav><h1>Account overview</h1><p>Retrieved {now} · USD · {"Auto refresh every "+str(interval)+"s" if refresh else "Manual refresh"} · <a href="{page}">Refresh now</a></p>
+<nav><a href="/">Overview</a><a href="/quotes">Market watch</a><a href="/live">Live IEX</a><a href="/research">Risk & signals</a><a href="/preview">Order preview</a></nav><h1>Account overview</h1><p>Retrieved {now} · USD · {"Auto refresh every "+str(interval)+"s" if refresh else "Manual refresh"} · <a href="{page}">Refresh now</a></p>
 <div class="metrics">{cards}</div><p>¹ Equity change since the previous close includes any account adjustments. Open P&L is unrealized.</p>
 {content}<h2>Positions · {len(positions)}</h2>{holdings}<h2>Orders · Latest 50</h2>{history}
 <p>Simulated funds · Separate from the public browser account · No order entry</p></main></html>"""
+
+
+def live_page():
+    quotes = panels.watch(table,money,fast=True)
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="2"><title>QuantDesk | Live IEX</title>
+<style>
+body{{background:#080f19;color:#ebf3ff;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums;margin:4%}}
+a,small{{color:#65e6c6}}p,th{{color:#a9bbd2}}.scroll{{overflow:auto}}
+table{{border-collapse:collapse;white-space:nowrap;width:100%;background:#101d2c}}
+th,td{{padding:11px;text-align:right;border-bottom:1px solid #23364d}}
+td:first-child,th:first-child{{text-align:left;color:#65e6c6;position:sticky;left:0;background:#101d2c}}
+</style><main><a href="/quotes">← Market watch</a> · <small>PRIVATE / READ ONLY</small>
+<h1>US stocks &amp; ETFs · IEX</h1>
+<p>Alpaca · Level 1 · polls every 2 seconds · retrieved {now}</p>{quotes}
+<p>Sizes are round lots at the best bid and ask on IEX. Imbalance = (bid lots − ask lots) / total lots.
+Quotes may be stale outside trading hours. This view has no order entry.</p></main></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -116,11 +135,11 @@ class Handler(BaseHTTPRequestHandler):
         hosts = {f"localhost:{PORT}",f"127.0.0.1:{PORT}"}
         if os.getenv("CODESPACE_NAME"):
             hosts.add(f'{os.environ["CODESPACE_NAME"]}-{PORT}.app.github.dev')
-        if self.headers.get("Host") not in hosts or page not in ("/","/quotes","/research","/preview"):
+        if self.headers.get("Host") not in hosts or page not in ("/","/quotes","/research","/preview","/live"):
             self.send_error(404)
             return
         try:
-            body = render(*snapshot(),page=page,form=form).encode()
+            body = live_page().encode() if page=="/live" else render(*snapshot(),page=page,form=form).encode()
             status = 200
         except (OSError, http.client.HTTPException, ValueError, InvalidOperation, KeyError, TypeError, AttributeError):
             status = 503

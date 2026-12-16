@@ -51,22 +51,28 @@ def research(positions,account,table,money):
 WATCH = c.SYMBOLS + ("NVDA","TSLA","AMZN","META","GOOGL","IWM","DIA")
 
 
-def watch(table,money):
+def watch(table,money,fast=False):
     def latest():
         prices=c.request("/v2/stocks/quotes/latest?feed=iex&symbols="+",".join(WATCH),market=True)["quotes"]
         rows=[]
         for symbol in WATCH:
             q=prices.get(symbol)
             if not q:
-                rows.append([symbol,"—","—","—","—","Missing"])
+                rows.append([symbol,*["—"]*7,"Missing"])
                 continue
             age=time.time()-c.stamp(q["t"])
             bid,ask=c.dec(q["bp"]),c.dec(q["ap"])
             state="Recent" if 0<=age<=30 and 0<bid<=ask else "Stale / invalid"
-            rows.append([symbol,money(bid),money(ask),money(ask-bid),q["t"],state])
+            bs,az=q.get("bs"),q.get("as")
+            ratio="—"
+            if state=="Recent" and all(type(x)==int and x>0 for x in (bs,az)):
+                ratio=f"{(bs-az)/(bs+az):+.1%}"
+            rows.append([symbol,money(bid),bs if bs is not None else "—",money(ask),az if az is not None else "—",money(ask-bid),ratio,q["t"],state])
         recent=sum(row[-1]=="Recent" for row in rows)
         summary=f"<p>Alpaca IEX responded · {recent} of {len(WATCH)} symbols have valid quotes from the last 30 seconds.</p>"
-        return summary+table(["Symbol","Bid","Ask","Spread","Quote time (UTC)","Status"],rows,"")
+        return summary+table(["Symbol","Bid","Bid lots","Ask","Ask lots","Spread","Imbalance","Quote time (UTC)","Status"],rows,"")
+    if fast:
+        return section(latest)
     import nasdaq_depth
     return '<h2>IEX quotes · 10-second polling</h2><p>Top of book only · single venue · prices can be stale outside trading hours.</p>'+section(latest)+section(lambda:nasdaq_depth.panel(table,WATCH))
 
