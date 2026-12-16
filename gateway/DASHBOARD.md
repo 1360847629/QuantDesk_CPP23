@@ -30,3 +30,17 @@ The optional public Monitoring tab reads public benchmark snapshots and measures
 Market watch polls 12 IEX symbols. Trading permissions are unchanged. The separate depth panel reads only ~/.quantdesk/nasdaq-depth.json on the server. Use a private directory and owner-only file permissions. An authorized local snapshot uses state "file", symbol (one watchlist ticker), ts (Unix seconds), bids (descending) and asks (ascending). Each level is a pair of decimal USD price and positive integer share count. File mode never claims live delivery.
 
 Optional live access requires your own permitted Nasdaq TotalView entitlement and Databento access. Confirm charges before choosing to activate it. Keep DATABENTO_API_KEY in the private environment. With the official databento Python package installed in a virtual environment, run python3 gateway/nasdaq_depth.py --live AAPL from the repository root. Start one collector only. It replaces the snapshot file. The viewer refreshes every ten seconds. It hides stream data older than 15 seconds. Restart the collector after disconnect for a fresh snapshot. No redistribution or broker orders.
+
+## IEX WebSocket mode
+
+Use one private instance. Stop any other IEX subscriber on this account first. From the repository root on Linux:
+
+```sh
+python3 -m venv ~/.quantdesk-iex
+~/.quantdesk-iex/bin/python -m pip install websockets==15.0.1
+g++ -std=c++23 -O3 -Wall -Wextra -Werror -fPIC -shared gateway/quote_engine.cpp -o gateway/quote_engine.so
+~/.quantdesk-iex/bin/python -B -m unittest discover -s gateway -p test_iex_feed.py
+~/.quantdesk-iex/bin/python -I -B gateway/dashboard.py --stream
+```
+
+Open Live IEX on private port 8765. The socket receives trades and quotes continuously and the display refreshes every two seconds. Without --stream this page uses REST. One connection per dashboard, in-memory state only, no execution. A disconnect clears the current book and retries with backoff. No missed-event backfill. Session counts include symbols seen even if stale. The C++23 library computes microprice, spread and imbalance using the latest valid top of book and reports nearest-rank receipt ages over up to 4,096 quotes. These times include clock offset and are not matching engine timings.

@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import panels
+import iex_feed
 import json
 import os
 import ssl
@@ -99,7 +100,7 @@ nav,form{{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px}}input,select,but
 
 
 def live_page():
-    quotes = panels.watch(table,money,fast=True)
+    quotes = iex_feed.view(table) if iex_feed.engine else panels.watch(table,money,fast=True)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -112,7 +113,7 @@ th,td{{padding:11px;text-align:right;border-bottom:1px solid #23364d}}
 td:first-child,th:first-child{{text-align:left;color:#65e6c6;position:sticky;left:0;background:#101d2c}}
 </style><main><a href="/quotes">← Market watch</a> · <small>PRIVATE / READ ONLY</small>
 <h1>US stocks &amp; ETFs · IEX</h1>
-<p>Alpaca · Level 1 · polls every 2 seconds · retrieved {now}</p>{quotes}
+<p>Alpaca · Level 1 · screen refreshes every 2 seconds · retrieved {now}</p>{quotes}
 <p>Sizes are round lots at the best bid and ask on IEX. Imbalance = (bid lots − ask lots) / total lots.
 Quotes may be stale outside trading hours. This view has no order entry.</p></main></html>"""
 
@@ -156,8 +157,11 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     with HTTPServer(("127.0.0.1",PORT),Handler) as server:
+        if "--stream" in sys.argv:
+            iex_feed.start()
         print("QuantDesk ready. Open private port 8765 in a browser. Ctrl+C stops the server.",flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+
