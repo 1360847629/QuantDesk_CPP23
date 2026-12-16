@@ -205,7 +205,8 @@ function monitoring(){
  '<h2>Native C++23 · build benchmark</h2>'+
  table(['Workload','Workers','Tasks / second','p50 ns','p99 ns'],data.bench.map(b=>[b.task,b.threads,fmt(b.rate,0),fmt(b.ns[0],0),fmt(b.ns[2],0)]))+
  '<p>Build machine throughput. Market timestamps and local execution speeds vary.</p></article>'+
- '<article><div class="row"><h2>Pricing API · browser to Railway</h2><button id="probe">Check health</button></div><p id="result" role="status">No sample yet. Run a check to measure response time.</p><div id="samples"></div><p>Manual samples in this tab only. Success rate includes network errors and cold starts. Continuous uptime is unmeasured.</p></article>'
+ '<article><div class="row"><h2>Pricing API · browser to Railway</h2><button id="probe">Check health</button></div><p id="result" role="status">No sample yet. Run a check to measure response time.</p><div id="samples"></div><p>Manual samples in this tab only. Success rate includes network errors and cold starts. Continuous uptime is unmeasured.</p></article><article id="handoff"></article>'
+ showMetrics($('#handoff'),'handoff.json',r=>'<h2>C++23 · thread handoff</h2>'+cards([['Events',fmt(r.events,0)],['Events / s',fmt(r.per_second,0)],['p50 · ns',fmt(r.p50_ns,0)],['p99 · ns',fmt(r.p99_ns,0)]])+'<p>Single producer, single consumer · 256 reusable slots · includes time waiting in the queue. Measured during the build.</p>')
  const button=$('#probe'),result=$('#result'),samples=$('#samples')
  let total=0,passed=0
  button.onclick=async()=>{
@@ -271,11 +272,11 @@ function portfolioView(){
  cards([['Model value','$'+fmt(nav.at(-1))],['Return',signed(nav.at(-1)/1000-100)+'%'],['Sharpe',sd?fmt(avg*Math.sqrt(252)/sd):'—'],['Max drawdown',fmt(Math.min(...dd))+'%']])+plotBox+'</article>'+
  '<article><h2>Portfolio risk</h2>'+cards([['Annual volatility',fmt(sd*Math.sqrt(252)*100)+'%'],['95% daily VaR',fmt(-100*tail.at(-1))+'%'],['95% daily CVaR',fmt(-100*tail.reduce((a,b)=>a+b,0)/tail.length)+'%'],['All assets −10%','−$'+fmt(nav.at(-1)*.1)]])+
  '<p>Historical losses use the worst rounded-up 5% of sessions. Sharpe assumes a zero risk-free rate. Gross returns exclude fees, slippage and taxes. Fixed universe.</p>'+
- '<a href="#Watchlist">View signals →</a></article>'
+ '<div class="group"><a href="#Watchlist">View signals →</a><small>252-SESSION REPORTS</small><a download href="feeds/portfolio.xlsx">Excel ↓</a><a download href="feeds/portfolio.pdf">PDF ↓</a></div></article>'
  chart([nav],labels,i=>'Model $'+fmt(nav[i])+' · Drawdown '+fmt(dd[i])+'%')
  $('#windowDays').onchange=e=>{modelDays=Number(e.target.value);openTab('Portfolio')}
 }
-const tabs={'Overview':overview,'Watchlist':watchlist,'Portfolio':portfolioView,'Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
+const tabs={'Overview':overview,'Watchlist':watchlist,'Portfolio':portfolioView,'Trading':paper,'Execution':executionLab,'Forecast':outlook,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
 function openTab(name){
  dispose();dispose=redraw=()=>{}
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))
