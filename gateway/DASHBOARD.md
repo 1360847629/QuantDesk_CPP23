@@ -13,7 +13,7 @@ The page reloads every 60 seconds while open. Times are UTC. Equity change compa
 
 ## Private research and order review
 
-Market watch polls the latest IEX bid and ask for five US instruments every ten seconds while that view is open. These are single-venue snapshots. The server labels crossed, missing or older-than-30-second quotes. IEX availability depends on the account. No synthetic price is substituted on a feed failure.
+Market watch polls the latest IEX bid and ask for 12 US instruments every ten seconds while that view is open. These are single-venue snapshots. The server labels crossed, missing or older-than-30-second quotes. IEX availability depends on the account. No synthetic price is substituted on a feed failure.
 
 Risk & signals refreshes once per minute. It uses the latest common completed session, compares close to 20 sessions ago, and standardizes price or the SPY/QQQ log ratio against the preceding 20 observations. A move below minus one standard deviation triggers the reversal rule. A spread beyond one standard deviation favors the relatively weaker leg. These descriptive rules have no automatic order connection. Portfolio statistics use available daily equity observations over one year, skipping missing and leading zero observations. They do not correct for deposits or withdrawals.
 
@@ -24,3 +24,9 @@ The preview includes remaining buy limit commitments in cash and gross exposure 
 The private HTTP server can preview tickets only. The disconnected Python adapter defaults to disabled and is tested with injected mock transports. There is no credentialed order test, automatic execution or background scheduler. Do not connect the adapter to unattended strategies. Before any future submission, reconcile pending orders and account state, serialize approvals, and retain broker IDs to resolve ambiguous responses.
 
 The optional public Monitoring tab reads public benchmark snapshots and measures manual API health requests from the browser. Sample success is local to that tab and does not estimate historical uptime. It does not request private account data or contact Grafana or Prometheus.
+
+## Private Nasdaq depth
+
+Market watch polls 12 IEX symbols. Trading permissions are unchanged. The separate depth panel reads only ~/.quantdesk/nasdaq-depth.json on the server. Use a private directory and owner-only file permissions. An authorized local snapshot uses state "file", symbol (one watchlist ticker), ts (Unix seconds), bids (descending) and asks (ascending). Each level is a pair of decimal USD price and positive integer share count. File mode never claims live delivery.
+
+Optional live access requires your own permitted Nasdaq TotalView entitlement and Databento access. Confirm charges before choosing to activate it. Keep DATABENTO_API_KEY in the private environment. With the official databento Python package installed in a virtual environment, run python3 gateway/nasdaq_depth.py --live AAPL from the repository root. Start one collector only. It replaces the snapshot file. The viewer refreshes every ten seconds. It hides stream data older than 15 seconds. Restart the collector after disconnect for a fresh snapshot. No redistribution or broker orders.
