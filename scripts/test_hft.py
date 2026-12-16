@@ -40,6 +40,17 @@ with sync_playwright() as p:
     page.click('#replay')
     page.wait_for_timeout(250)
     assert before==page.inner_text('#results')
+    page.route("https://s3.tradingview.com/**",lambda route:route.fulfill(content_type="application/javascript",body=""))
+    for symbol in ['AAPL','MSFT','NVDA','TSLA','AMZN','META','GOOGL','SPY','QQQ','IWM','DIA']:
+        page.select_option('#instrument',symbol)
+        assert page.locator('#equity').is_visible() and not page.locator('#cryptoPanel').is_visible()
+        assert symbol in page.locator('#widget iframe').get_attribute('srcdoc')
+        assert page.evaluate('!socket && !events.length')
+    for symbol in ['ETH','LTC','SOL','BTC']:
+        page.select_option('#instrument',symbol+'-USD')
+        assert page.evaluate('product')==symbol+'-USD'
+        assert page.locator('#cryptoPanel').is_visible()
+        assert symbol in page.locator('.base').first.inner_text()
     assert not errors,errors
     real=browser.new_page()
     real.goto(sys.argv[1]+'hft.html')
@@ -50,4 +61,17 @@ with sync_playwright() as p:
         print("HFT live probe incomplete",real.inner_text('#state'),real.inner_text('#info'))
     else:
         print("Verified HFT live Coinbase BTC-USD depth, updates and trades",real.inner_text('#info'))
+    for pair in ['ETH-USD','SOL-USD','LTC-USD']:
+        real.select_option('#instrument',pair)
+        try:
+            real.wait_for_function("depth && events.length>1",timeout=10000)
+            print('Verified Coinbase depth',pair)
+        except TimeoutError:
+            print('Unconfirmed Coinbase depth',pair)
+    real.select_option('#instrument','AAPL')
+    try:
+        real.frame_locator('#widget iframe').locator('iframe').first.wait_for(timeout=12000)
+        print('AAPL TradingView widget loaded')
+    except TimeoutError:
+        print('AAPL external widget not confirmed')
     browser.close()

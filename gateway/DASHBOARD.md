@@ -13,7 +13,7 @@ The page reloads every 60 seconds while open. Times are UTC. Equity change compa
 
 ## Private research and order review
 
-Market watch polls the latest IEX bid and ask for five US instruments every ten seconds while that view is open. These are single-venue snapshots. The server labels crossed, missing or older-than-30-second quotes. IEX availability depends on the account. No synthetic price is substituted on a feed failure.
+Market watch polls the latest IEX bid and ask for AAPL, MSFT, NVDA, TSLA, AMZN, META, GOOGL, SPY, QQQ, IWM, DIA and TLT every ten seconds while that view is open. These are single-venue snapshots. The server labels crossed, missing or older-than-30-second quotes. IEX availability depends on the account. No synthetic price is substituted on a feed failure.
 
 Risk & signals refreshes once per minute. It uses the latest common completed session, compares close to 20 sessions ago, and standardizes price or the SPY/QQQ log ratio against the preceding 20 observations. A move below minus one standard deviation triggers the reversal rule. A spread beyond one standard deviation favors the relatively weaker leg. These descriptive rules have no automatic order connection. Portfolio statistics use available daily equity observations over one year, skipping missing and leading zero observations. They do not correct for deposits or withdrawals.
 

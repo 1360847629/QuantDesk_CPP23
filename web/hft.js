@@ -5,6 +5,8 @@ function line(key,value,width=0,red=false){
  const c=red?'255,134,154':'82,226,191';
  return '<div class="line" style="background:linear-gradient(90deg,rgba('+c+',.19) '+width+'%,transparent '+width+'%)"><span>'+key+'</span><span>'+value+'</span></div>';
 }
+let product='BTC-USD',generation=0;
+const asset=()=>product.split('-')[0];
 let socket,timer,source,events,depth,trades,mids,sim,dirty,last,bookTime;
 function pause(message){
  clearInterval(timer);
@@ -66,7 +68,7 @@ function demo(){
  reset('Synthetic demo');
  let i=0;
  function step(){
-  const p=95000+Math.round(10*Math.sin(i/10))/100,t=1700000000000+i*200;
+  const p=({BTC:95000,ETH:3000,SOL:150,LTC:80})[asset()]+Math.round(10*Math.sin(i/10))/100,t=1700000000000+i*200;
   const levels=s=>Array.from({length:5},(_,j)=>[+(p+s*(1+j)*.01).toFixed(2),.1+((i+j*3+s+12)%11)/10]);
   ingest([t,'D',levels(-1),levels(1)]);
   ingest([t+110,'T',i%3?'sell':'buy',+(p+(i%3?.01:-.01)).toFixed(2),.0008]);
@@ -91,19 +93,21 @@ el('file').onchange=async function(){
  this.value='';
  try{
   if(f.size>8000000)throw Error();
-  const rows=JSON.parse(await f.text());
+  const version=generation, payload=JSON.parse(await f.text());
+  if(version!==generation)return;
+  const rows=Array.isArray(payload)&&product==='BTC-USD'?payload:payload.product===product?payload.events:null;
   if(!Array.isArray(rows)||rows.length>10000||rows[0][1]!=='D'||!rows.every((e,i)=>check(e)&&(!i||e[0]>=rows[i-1][0])))throw Error();
   reset('Imported ticks');rows.forEach(ingest);pause('Replay complete · imported data');
- }catch{alert('Select a valid QuantDesk tick export (up to 10,000 events).')}
+ }catch{alert('Select a matching instrument and valid QuantDesk tick export (up to 10,000 events).')}
 };
 el('save').onclick=()=>{
  if(!events.length)return;
  const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([JSON.stringify(events)],{type:'application/json'}));
- a.download=source.split(' ')[0]+'-BTC-USD.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({product,events})],{type:'application/json'}));
+ a.download=source.split(' ')[0]+'-'+product+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 el('live').onclick=()=>{
- reset('Coinbase BTC-USD');
+ reset('Coinbase '+product);
  el('state').textContent='Connecting to Coinbase…';
  el('live').textContent='Reconnect Coinbase';
  const books=[new Map(),new Map()],seen=new Set();
@@ -111,14 +115,14 @@ el('live').onclick=()=>{
  const fail=()=>pause('Feed unavailable · paused, reconnect to retry');
  try{socket=new WebSocket('wss://ws-feed.exchange.coinbase.com')}catch{return fail()}
  const ws=socket;
- ws.onopen=()=>{if(socket===ws)ws.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['level2_batch','matches']}))};
+ ws.onopen=()=>{if(socket===ws)ws.send(JSON.stringify({type:'subscribe',product_ids:[product],channels:['level2_batch','matches']}))};
  ws.onclose=ws.onerror=()=>{if(socket===ws)fail()};
  ws.onmessage=msg=>{
   if(ws!==socket)return;
   try{
    const m=JSON.parse(msg.data);
    if(m.type==='error')return fail();
-   if(m.product_id!=='BTC-USD')return;
+   if(m.product_id!==product)return;
    const t=Math.max(Date.now(),events.at(-1)?.[0]||0);
    let e;
    if(m.type==='match'&&depth){
@@ -148,7 +152,7 @@ el('live').onclick=()=>{
    last=Date.now();el('state').className='active';el('state').textContent='Live · Coinbase';ingest(e);
   }catch{fail()}
  };
- timer=setInterval(()=>{if(Date.now()-bookTime>10000)fail()},500);
+ timer=setInterval(()=>{if(Date.now()-bookTime>30000)fail()},500);
 };
 function render(){
  if(!dirty)return;dirty=false;
@@ -165,9 +169,51 @@ function render(){
  const low=Math.min(...mids),high=Math.max(...mids);
  el('trace').setAttribute('points',mids.map((p,i)=>[800*i/Math.max(1,mids.length-1),high===low?45:85-80*(p-low)/(high-low)].join(',')).join(' '));
  el('range').textContent='MIDPRICE · LAST '+mids.length+' EVENTS · $'+fmt(low)+' – $'+fmt(high);
- stats('results',[['Net P&L · USD',fmt(sim.cash+sim.pos*mid-sim.cost,4)],['Inventory · BTC',fmt(sim.pos,6)],['Filled · BTC',fmt(sim.volume,6)],['Fill rate',sim.offered?fmt(100*sim.volume/sim.offered,1)+'%':'—'],['Costs · USD',fmt(sim.cost,4)]]);
+ stats('results',[['Net P&L · USD',fmt(sim.cash+sim.pos*mid-sim.cost,4)],['Inventory · '+asset(),fmt(sim.pos,6)],['Filled · '+asset(),fmt(sim.volume,6)],['Fill rate',sim.offered?fmt(100*sim.volume/sim.offered,1)+'%':'—'],['Costs · USD',fmt(sim.cost,4)]]);
 }
-setInterval(render,150);el('live').click();render();
+function switchMarket(){
+ generation++;
+ product=el('instrument').value;
+ const crypto=product.endsWith('-USD');
+ reset(crypto?'Connecting…':'Chart · may be delayed');
+ el('marketName').textContent='MARKETS / '+product;
+ el('cryptoPanel').hidden=!crypto;
+ el('equity').hidden=crypto;
+ el('widget').replaceChildren();
+ el('mode').textContent=crypto?'Crypto · Level 2 + simulated fills':'US market · price chart';
+ render();
+ if(crypto){
+  document.querySelectorAll('.base').forEach(n=>n.textContent=asset());
+  el('live').click();return;
+ }
+ const name=product,version=generation;
+ const venue=['SPY','IWM','DIA'].includes(name)?'AMEX':'NASDAQ';
+ const symbol=venue+':'+name;
+ el('ticker').textContent=name+' · '+venue+' · 1 minute';
+ el('external').href='https://www.tradingview.com/chart/?symbol='+encodeURIComponent(symbol);
+ el('daily').textContent='';
+ fetch('feeds/desk.json').then(r=>r.json()).then(data=>{
+  const bars=data.bars?.[name];
+  if(version!==generation||!bars?.length)return;
+  const [date,o,h,l,c]=bars.at(-1);
+  stats('daily',[['Daily bar',date],['Open',fmt(o)],['High',fmt(h)],['Low',fmt(l)],['Close',fmt(c)]]);
+ }).catch(()=>{});
+ // A separate frame prevents a late widget response from replacing a new selection.
+ const frame=document.createElement('iframe');
+ frame.title=name+' TradingView chart';
+ frame.referrerPolicy='no-referrer';
+ const config={symbol,interval:'1',timezone:'America/New_York',theme:'dark',style:'1',locale:'en',autosize:true,allow_symbol_change:false,hide_side_toolbar:true,save_image:false};
+ frame.srcdoc='<!doctype html><style>body,html{background:#101a28;height:100%;margin:0}a{color:#52e2bf}</style>'+
+  '<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:calc(100% - 32px);width:100%"></div>'+
+  '<div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/" target="_blank" rel="noopener">Track all markets on TradingView</a></div>'+
+  '<script src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>'+JSON.stringify(config)+'</script></div>';
+ el('widget').append(frame);
+}
+el('instrument').onchange=switchMarket;
+setInterval(render,150);
+const selected=new URLSearchParams(location.search).get('symbol');
+if([...el('instrument').options].some(o=>o.value===selected))el('instrument').value=selected;
+switchMarket();
 function report(file,id,show){
  fetch(file).then(r=>r.json()).then(show).catch(()=>el(id).textContent='Measurements unavailable.');
 }
