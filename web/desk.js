@@ -268,110 +268,11 @@ function portfolioView(){
  const labels=subset.map(r=>r[0])
  view.innerHTML='<article><div class="row"><h2>Model portfolio · historical simulation</h2>'+picker('windowDays','Trading sessions',[63,126,252],modelDays)+'</div>'+
  '<p>'+symbols.join(' · ')+' · equal weights reset daily · $100,000 hypothetical initial capital · '+labels[0]+' to '+labels.at(-1)+'</p>'+
- cards([['Model value',''Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
-function openTab(name){
- dispose();dispose=redraw=()=>{}
- document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))
- tabs[name]()
-}
-async function init(){
- const sources=['feeds/desk.json','feeds/history.json','feeds/exchange.json','api/model-data.json']
- const [d,history,exchange,model]=await Promise.all(sources.map(async url=>{
-  const r=await fetch(url,{cache:'no-store'})
-  if(!r.ok)throw Error(url)
-  return r.json()
- }))
- data=d;h=history;ex=exchange;years=model.years;daily=model.bars
- const stale=Date.now()-Date.parse(data.built)>36*3600000
- $('#stamp').textContent=(stale?'Refresh overdue · ':'Build · ')+data.built
- $('#tape').innerHTML=h.portfolio.symbols.map(symbol=>{
-  const bars=d.bars[symbol],last=bars.at(-1),move=100*(last[4]/bars.at(-2)[4]-1)
-  return '<div><b>'+symbol+' · '+last[0]+'</b>$'+fmt(last[4])+' <span class="'+(move>=0?'up':'down')+'">'+signed(move)+'%</span></div>'
- }).join('')+'<div><b>COINBASE</b><span id="tick">Open Overview for depth</span></div>'
- for(const name in tabs){
-  const btn=document.createElement('button')
-  btn.textContent=name;btn.onclick=()=>{location.hash=name}
-  $('#tabs').append(btn)
- }
- const route=()=>openTab(Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'Overview')
- window.addEventListener('hashchange',route)
- window.addEventListener('pagehide',()=>dispose())
- window.addEventListener('pageshow',e=>{if(e.persisted)route()})
- route()
-}
-init().catch(e=>{console.error(e);$('#stamp').textContent='Dashboard unavailable · reload or use Markets & risk'})
-
-+fmt(nav.at(-1))],['Return',signed(nav.at(-1)/1000-100)+'%'],['Sharpe',sd?fmt(avg*Math.sqrt(252)/sd):'—'],['Max drawdown',fmt(Math.min(...dd))+'%']])+plotBox+'</article>'+
- '<article><h2>Portfolio risk</h2>'+cards([['Annual volatility',fmt(sd*Math.sqrt(252)*100)+'%'],['95% daily VaR',fmt(-100*tail.at(-1))+'%'],['95% daily CVaR',fmt(-100*tail.reduce((a,b)=>a+b,0)/tail.length)+'%'],['All assets −10%','−'Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
-function openTab(name){
- dispose();dispose=redraw=()=>{}
- document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))
- tabs[name]()
-}
-async function init(){
- const sources=['feeds/desk.json','feeds/history.json','feeds/exchange.json','api/model-data.json']
- const [d,history,exchange,model]=await Promise.all(sources.map(async url=>{
-  const r=await fetch(url,{cache:'no-store'})
-  if(!r.ok)throw Error(url)
-  return r.json()
- }))
- data=d;h=history;ex=exchange;years=model.years;daily=model.bars
- const stale=Date.now()-Date.parse(data.built)>36*3600000
- $('#stamp').textContent=(stale?'Refresh overdue · ':'Build · ')+data.built
- $('#tape').innerHTML=h.portfolio.symbols.map(symbol=>{
-  const bars=d.bars[symbol],last=bars.at(-1),move=100*(last[4]/bars.at(-2)[4]-1)
-  return '<div><b>'+symbol+' · '+last[0]+'</b>$'+fmt(last[4])+' <span class="'+(move>=0?'up':'down')+'">'+signed(move)+'%</span></div>'
- }).join('')+'<div><b>COINBASE</b><span id="tick">Open Overview for depth</span></div>'
- for(const name in tabs){
-  const btn=document.createElement('button')
-  btn.textContent=name;btn.onclick=()=>{location.hash=name}
-  $('#tabs').append(btn)
- }
- const route=()=>openTab(Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'Overview')
- window.addEventListener('hashchange',route)
- window.addEventListener('pagehide',()=>dispose())
- window.addEventListener('pageshow',e=>{if(e.persisted)route()})
- route()
-}
-init().catch(e=>{console.error(e);$('#stamp').textContent='Dashboard unavailable · reload or use Markets & risk'})
-
-+fmt(nav.at(-1)*.1)]])+
+ cards([['Model value','$'+fmt(nav.at(-1))],['Return',signed(nav.at(-1)/1000-100)+'%'],['Sharpe',sd?fmt(avg*Math.sqrt(252)/sd):'—'],['Max drawdown',fmt(Math.min(...dd))+'%']])+plotBox+'</article>'+
+ '<article><h2>Portfolio risk</h2>'+cards([['Annual volatility',fmt(sd*Math.sqrt(252)*100)+'%'],['95% daily VaR',fmt(-100*tail.at(-1))+'%'],['95% daily CVaR',fmt(-100*tail.reduce((a,b)=>a+b,0)/tail.length)+'%'],['All assets −10%','−$'+fmt(nav.at(-1)*.1)]])+
  '<p>Historical losses use the worst rounded-up 5% of sessions. Sharpe assumes a zero risk-free rate. Gross returns exclude fees, slippage and taxes. Fixed universe.</p>'+
  '<a href="#Watchlist">View signals →</a></article>'
- chart([nav],labels,i=>'Model 'Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
-function openTab(name){
- dispose();dispose=redraw=()=>{}
- document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))
- tabs[name]()
-}
-async function init(){
- const sources=['feeds/desk.json','feeds/history.json','feeds/exchange.json','api/model-data.json']
- const [d,history,exchange,model]=await Promise.all(sources.map(async url=>{
-  const r=await fetch(url,{cache:'no-store'})
-  if(!r.ok)throw Error(url)
-  return r.json()
- }))
- data=d;h=history;ex=exchange;years=model.years;daily=model.bars
- const stale=Date.now()-Date.parse(data.built)>36*3600000
- $('#stamp').textContent=(stale?'Refresh overdue · ':'Build · ')+data.built
- $('#tape').innerHTML=h.portfolio.symbols.map(symbol=>{
-  const bars=d.bars[symbol],last=bars.at(-1),move=100*(last[4]/bars.at(-2)[4]-1)
-  return '<div><b>'+symbol+' · '+last[0]+'</b>$'+fmt(last[4])+' <span class="'+(move>=0?'up':'down')+'">'+signed(move)+'%</span></div>'
- }).join('')+'<div><b>COINBASE</b><span id="tick">Open Overview for depth</span></div>'
- for(const name in tabs){
-  const btn=document.createElement('button')
-  btn.textContent=name;btn.onclick=()=>{location.hash=name}
-  $('#tabs').append(btn)
- }
- const route=()=>openTab(Object.hasOwn(tabs,location.hash.slice(1))?location.hash.slice(1):'Overview')
- window.addEventListener('hashchange',route)
- window.addEventListener('pagehide',()=>dispose())
- window.addEventListener('pageshow',e=>{if(e.persisted)route()})
- route()
-}
-init().catch(e=>{console.error(e);$('#stamp').textContent='Dashboard unavailable · reload or use Markets & risk'})
-
-+fmt(nav[i])+' · Drawdown '+fmt(dd[i])+'%')
+ chart([nav],labels,i=>'Model $'+fmt(nav[i])+' · Drawdown '+fmt(dd[i])+'%')
  $('#windowDays').onchange=e=>{modelDays=Number(e.target.value);openTab('Portfolio')}
 }
 const tabs={'Overview':overview,'Watchlist':watchlist,'Portfolio':portfolioView,'Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
