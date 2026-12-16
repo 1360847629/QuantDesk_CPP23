@@ -43,5 +43,21 @@ with sync_playwright() as pw:
     check('#notice','filled')
     p.evaluate('feed.close()')
     expect(p.locator('#send')).to_be_disabled()
+    p.route('**/api/health',lambda route:route.fulfill(json={"status":"ok"},headers={"Access-Control-Allow-Origin":"*"}))
+    p.get_by_role('button',name='Monitoring').click()
+    p.get_by_role('button',name='Check health').click()
+    check('#result','Healthy')
+    check('#samples','100.0%')
+    for width in (390,1440):
+        p.set_viewport_size(dict(width=width,height=900))
+        for name,label in [('Watchlist','SPY / QQQ'),('Portfolio','95% daily CVaR')]:
+            p.get_by_role('button',name=name,exact=True).click()
+            check('#view',label)
+            assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        p.select_option('#windowDays','63')
+        check('#cursor','Drawdown')
+        p.get_by_role('button',name='Watchlist',exact=True).click()
+        p.get_by_role('button',name='AAPL',exact=True).click()
+        check('#view','AAPL · Walk-forward')
     assert not errors,errors
     browser.close()

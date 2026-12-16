@@ -196,7 +196,86 @@ function architecture(){
  buttons.forEach(b=>b.onclick=()=>{buttons.forEach(x=>x.setAttribute('aria-pressed',x===b));$('#component').textContent=nodes[b.textContent]})
  buttons[0].click()
 }
-const tabs={'Overview':overview,'Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Architecture':architecture}
+function monitoring(){
+ const age=Math.max(0,(Date.now()-Date.parse(data.built))/3600000)
+ const controller=new AbortController()
+ let timeout
+ view.innerHTML='<article><h2>System monitoring</h2><p>Public build · '+data.built+' · '+data.platform+'</p>'+
+ cards([['Snapshot age',fmt(age,1)+' h'],['Build freshness',age<=36?'Current':'Overdue',age<=36?'up':'down']])+
+ '<h2>Native C++23 · build benchmark</h2>'+
+ table(['Workload','Workers','Tasks / second','p50 ns','p99 ns'],data.bench.map(b=>[b.task,b.threads,fmt(b.rate,0),fmt(b.ns[0],0),fmt(b.ns[2],0)]))+
+ '<p>Build machine throughput. Market timestamps and local execution speeds vary.</p></article>'+
+ '<article><div class="row"><h2>Pricing API · browser to Railway</h2><button id="probe">Check health</button></div><p id="result" role="status">No sample yet. Run a check to measure response time.</p><div id="samples"></div><p>Manual samples in this tab only. Success rate includes network errors and cold starts. Continuous uptime is unmeasured.</p></article>'
+ const button=$('#probe'),result=$('#result'),samples=$('#samples')
+ let total=0,passed=0
+ button.onclick=async()=>{
+  button.disabled=true
+  result.textContent='Checking pricing API…'
+  const start=performance.now(),probe=new AbortController()
+  controller.signal.onabort=()=>probe.abort()
+  timeout=setTimeout(()=>probe.abort(),15000)
+  let ok=false
+  try{
+   const r=await fetch('https://quantdeskcpp23-production.up.railway.app/api/health',{cache:'no-store',credentials:'omit',signal:probe.signal})
+   ok=r.ok&&(await r.json()).status==='ok'
+  }catch{}finally{clearTimeout(timeout)}
+  if(controller.signal.aborted)return
+  total++;passed+=Number(ok)
+  result.textContent=(ok?'Healthy':'Unavailable from this browser')+' · '+new Date().toISOString()
+  samples.innerHTML=cards([['Elapsed',fmt(performance.now()-start,0)+' ms'],['Successful checks',passed+' / '+total],['Sample success',fmt(passed/total*100,1)+'%']])
+  button.disabled=false
+ }
+ dispose=()=>{clearTimeout(timeout);controller.abort()}
+}
+function watchlist(){
+ const {symbols,rows}=data.sample
+ const z=values=>{
+  const base=values.slice(-21,-1),avg=base.reduce((a,b)=>a+b,0)/base.length
+  const sd=Math.sqrt(base.reduce((a,b)=>a+(b-avg)**2,0)/(base.length-1))
+  return sd?(values.at(-1)-avg)/sd:0
+ }
+ const spread=z(rows.map(r=>Math.log(r[1+symbols.indexOf('SPY')]/r[1+symbols.indexOf('QQQ')])))
+ const rowsOut=symbols.map((k,j)=>{
+  const values=rows.map(r=>r[j+1]),last=values.at(-1)
+  const trend=100*(last/values.at(-21)-1),score=z(values)
+  return ['<button data-symbol="'+k+'">'+k+'</button>',fmt(last),signed(100*(last/values.at(-2)-1))+'%',signed(trend)+'%',trend>0?'Long':'Flat',signed(score),score<-1?'Long':score>1?'Exit':'Hold']
+ })
+ view.innerHTML='<article><div class="row"><h2>US stocks & ETFs</h2><small>HISTORICAL · '+rows.at(-1)[0]+'</small></div>'+
+ '<p>Yahoo Finance adjusted closes · USD · select a ticker to inspect its candles</p>'+
+ table(['Ticker','Adjusted close','1 day','20 sessions','Momentum','Z-score','Reversion'],rowsOut)+
+ '<p>Momentum is long above the close 20 sessions ago. Reversion compares the latest close with the preceding 20 sessions and uses ±1 standard deviation.</p></article>'+
+ '<article><h2>Relative value · SPY / QQQ</h2>'+
+ cards([['Log ratio Z-score',signed(spread)],['Signal',spread>1?'Favor QQQ':spread<-1?'Favor SPY':'Neutral']])+
+ '<p>Signals use the latest common session. The pair rule favors the relatively weaker leg beyond ±1. No orders are sent.</p>'+
+ '<div class="group"><a href="#Portfolio">Model portfolio →</a><a href="#Trading">Paper order demo →</a></div></article>'
+ view.querySelectorAll('[data-symbol]').forEach(b=>b.onclick=()=>{asset=b.dataset.symbol;location.hash='Overview'})
+}
+let modelDays=252
+function portfolioView(){
+ const {symbols,rows}=data.sample,subset=rows.slice(-modelDays-1)
+ const nav=[100000],returns=[],dd=[0]
+ let peak=nav[0]
+ for(let i=1;i<subset.length;i++){
+  const ret=symbols.reduce((v,k,j)=>v+subset[i][j+1]/subset[i-1][j+1]-1,0)/symbols.length
+  returns.push(ret)
+  nav.push(nav.at(-1)*(1+ret))
+  peak=Math.max(peak,nav.at(-1))
+  dd.push(100*(nav.at(-1)/peak-1))
+ }
+ const avg=returns.reduce((a,b)=>a+b,0)/returns.length
+ const sd=Math.sqrt(returns.reduce((s,x)=>s+(x-avg)**2,0)/(returns.length-1))
+ const tail=returns.slice().sort((a,b)=>a-b).slice(0,Math.ceil(.05*returns.length))
+ const labels=subset.map(r=>r[0])
+ view.innerHTML='<article><div class="row"><h2>Model portfolio · historical simulation</h2>'+picker('windowDays','Trading sessions',[63,126,252],modelDays)+'</div>'+
+ '<p>'+symbols.join(' · ')+' · equal weights reset daily · $100,000 hypothetical initial capital · '+labels[0]+' to '+labels.at(-1)+'</p>'+
+ cards([['Model value','$'+fmt(nav.at(-1))],['Return',signed(nav.at(-1)/1000-100)+'%'],['Sharpe',sd?fmt(avg*Math.sqrt(252)/sd):'—'],['Max drawdown',fmt(Math.min(...dd))+'%']])+plotBox+'</article>'+
+ '<article><h2>Portfolio risk</h2>'+cards([['Annual volatility',fmt(sd*Math.sqrt(252)*100)+'%'],['95% daily VaR',fmt(-100*tail.at(-1))+'%'],['95% daily CVaR',fmt(-100*tail.reduce((a,b)=>a+b,0)/tail.length)+'%'],['All assets −10%','−$'+fmt(nav.at(-1)*.1)]])+
+ '<p>Historical losses use the worst rounded-up 5% of sessions. Sharpe assumes a zero risk-free rate. Gross returns exclude fees, slippage and taxes. Fixed universe.</p>'+
+ '<a href="#Watchlist">View signals →</a></article>'
+ chart([nav],labels,i=>'Model $'+fmt(nav[i])+' · Drawdown '+fmt(dd[i])+'%')
+ $('#windowDays').onchange=e=>{modelDays=Number(e.target.value);openTab('Portfolio')}
+}
+const tabs={'Overview':overview,'Watchlist':watchlist,'Portfolio':portfolioView,'Trading':paper,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
 function openTab(name){
  dispose();dispose=redraw=()=>{}
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))

@@ -99,7 +99,11 @@ def build(folder, executable):
     grid=surface(exchange['options'])
     assert len(grid)>=2 and abs(greeks(100,100,1,.2)[0]-.539827837277)<1e-10
     assert abs(greeks(100,100,1,.2)[2]-.396952547477)<1e-10
-    data=dict(bars=bars,comparison=compare(history['walk'],stocks),surface=grid,
+    symbols=['SPY','QQQ','AAPL','MSFT','TLT']
+    sessions=sorted(set.intersection(*(set(stocks[k]) for k in symbols)))[-253:]
+    sample=dict(symbols=symbols,rows=[[d]+[stocks[k][d][0] for k in symbols] for d in sessions])
+    assert len(sessions)==253 and all(min(row[1:])>0 for row in sample['rows'])
+    data=dict(sample=sample,bars=bars,comparison=compare(history['walk'],stocks),surface=grid,
               bench=bench,platform=platform.machine(),built=markets.now(),
               compiler=subprocess.check_output(['g++','--version'],text=True).splitlines()[0])
     (folder/'desk.json').write_text(json.dumps(data,allow_nan=False,separators=(',',':')))
