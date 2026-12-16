@@ -276,7 +276,108 @@ function portfolioView(){
  chart([nav],labels,i=>'Model $'+fmt(nav[i])+' · Drawdown '+fmt(dd[i])+'%')
  $('#windowDays').onchange=e=>{modelDays=Number(e.target.value);openTab('Portfolio')}
 }
-const tabs={'Overview':overview,'Watchlist':watchlist,'Portfolio':portfolioView,'Trading':paper,'Execution':executionLab,'Forecast':outlook,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
+// Public, read-only Railway snapshots. The direct Coinbase depth book is independent.
+function liveMarkets(){
+ const url='https://quantdeskcpp23-production.up.railway.app/api/crypto/status'
+ const symbols=['BTC-USD','ETH-USD'],key='quantdesk.crypto.samples.v1'
+ let rows=[],cache='Saved on this device',timer,controller,last,failed=false,attempt=0
+ const price=v=>Number.isFinite(v)&&v>0&&v<1e12
+ try{
+  const saved=JSON.parse(localStorage.getItem(key)||'[]')
+  rows=saved.filter(r=>Array.isArray(r)&&r.length===3&&Number.isSafeInteger(r[0])&&r[0]>0&&r[0]<=Date.now()&&r.slice(1).every(price)).slice(-288)
+ }catch{cache='Session only'}
+ view.innerHTML=`<article><div class="row"><h2>Coinbase · Last trades</h2><span id="connection" role="status">Connecting…</span></div>
+ <p>USD · Railway snapshots every 10 seconds while visible. Prices are last trades, not executable quotes.</p>
+ <div id="liveQuotes"></div><div id="telemetry"></div><p id="checked"></p></article>
+ <article><h2>Crypto exposure · hypothetical holdings</h2>
+ <div class="group" id="holdings"><label>BTC <input type="number" min="0" max="1000000" step="any" value="0.1"></label>
+ <label>ETH <input type="number" min="0" max="1000000" step="any" value="1"></label></div>
+ <div id="marks"></div><p>Long only · simultaneous price shocks · no fees or account connection.</p></article>
+ <article><div class="row"><h2>Local price history</h2><button id="sampleExport">Export CSV</button></div>
+ <p id="retention"></p><div id="recent"></div></article>`
+ function historyPanel(){
+  $('#retention').textContent=cache+' · '+rows.length+' / 288 samples · first fresh pair per five-minute interval while open. Gaps are not filled.'
+  $('#recent').innerHTML=rows.length?table(['Sample time (UTC)',...symbols],rows.slice(-6).reverse().map(([t,b,e])=>[new Date(t).toISOString().slice(0,19).replace('T',' '),fmt(b),fmt(e)])):''
+  $('#sampleExport').disabled=!rows.length
+ }
+ historyPanel()
+ $('#sampleExport').onclick=()=>{
+  const a=document.createElement('a')
+  const csv=['sample_utc,BTC-USD,ETH-USD',...rows.map(([t,b,e])=>[new Date(t).toISOString(),b,e].join(','))]
+  a.href=URL.createObjectURL(new Blob([csv.join('\n')],{type:'text/csv'}))
+  a.download='quantdesk-crypto.csv'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }
+ function render(){
+  const now=Date.now(),since=last?(now-last.time)/1000:Infinity
+  const online=!failed&&last&&since>=0&&since<25
+  const status=$('#connection')
+  status.textContent=document.hidden?'Paused':!online?(failed?'API unreachable · retrying':last?'Refresh overdue':'Connecting…'):
+   last.connected?'API online · feed connected':'API online · feed reconnecting'
+  status.className=online&&last.connected?'up':'down'
+  let fresh=Boolean(online&&last.connected&&!document.hidden)
+  const lines=symbols.map(s=>{
+   const q=last?.products[s],stamp=q?.exchange_time_unix
+   const age=stamp?now/1000-stamp:null
+   const valid=fresh&&q?.status==='fresh'&&age!==null&&age>=-2&&age<=30&&q.received_seconds_ago+since<=30
+   return [s,q?.last_price_usd?'$'+fmt(q.last_price_usd):'—',valid?'Fresh':q?.last_price_usd?'Stale / unverified':'Waiting',
+    stamp?new Date(stamp*1000).toISOString().slice(11,19):'—',age===null||age< -2?'—':fmt(Math.max(0,age),1)+' s']
+  })
+  fresh=lines.every(r=>r[2]==='Fresh')
+  $('#liveQuotes').innerHTML=table(['Product','Last','Status','Trade UTC','Trade age'],lines)
+  const qty=Array.from(document.querySelectorAll('#holdings input'),i=>i.valueAsNumber)
+  const marks=$('#marks')
+  if(!fresh){marks.textContent='Valuation paused until both trade prices are fresh.';return}
+  if(!qty.every(v=>Number.isFinite(v)&&v>=0&&v<=1e6)){marks.textContent='Enter quantities from 0 to 1,000,000.';return}
+  const prices=symbols.map(s=>last.products[s].last_price_usd)
+  const btc=qty[0]*prices[0],total=btc+qty[1]*prices[1]
+  marks.innerHTML=cards([['Gross USD','$'+fmt(total)],['BTC weight',total?fmt(100*btc/total)+'%':'—'],['−5% shock P&L','−$'+fmt(.05*total),'down'],['−10% shock P&L','−$'+fmt(.1*total),'down']])
+  if(!rows.length||Math.floor(last.time/300000)>Math.floor(rows.at(-1)[0]/300000)){
+   rows=[...rows.slice(-287),[last.time,...prices]]
+   try{localStorage.setItem(key,JSON.stringify(rows))}catch{cache='Session only'}
+   historyPanel()
+  }
+ }
+ $('#holdings').oninput=render
+ async function poll(){
+  const token=++attempt
+  clearTimeout(timer)
+  controller?.abort()
+  render()
+  if(document.hidden)return
+  const req=controller=new AbortController(),start=performance.now()
+  const limit=setTimeout(()=>req.abort(),10000)
+  try{
+   const response=await fetch(url,{signal:req.signal,credentials:'omit',cache:'no-store'})
+   if(!response.ok)throw Error()
+   const d=await response.json()
+   if(token!==attempt)return
+   if(typeof d.connected!=='boolean'||![d.events,d.failures,d.uptime_seconds].every(v=>Number.isSafeInteger(v)&&v>=0))throw Error()
+   for(const s of symbols){
+    const q=d.products[s]
+    if(q.status==='waiting'){d.products[s]={status:'waiting'};continue}
+    if(!price(q.last_price_usd)||!Number.isFinite(q.received_seconds_ago)||q.received_seconds_ago<0||
+      !(q.exchange_time_unix===null||price(q.exchange_time_unix)))throw Error()
+   }
+   last={...d,time:Date.now()}
+   failed=false
+   const mins=Math.floor(d.uptime_seconds/60)
+   $('#telemetry').innerHTML=cards([['Process uptime',Math.floor(mins/60)+'h '+mins%60+'m'],['Events',fmt(d.events,0)],['Feed failures',fmt(d.failures,0)],['API round trip',Math.round(performance.now()-start)+' ms']])
+   $('#checked').textContent='Last response · '+new Date(last.time).toISOString()+' · Counters reset on server restart.'
+  }catch{if(token===attempt)failed=true}
+  finally{
+   clearTimeout(limit)
+   if(token===attempt){render();timer=setTimeout(poll,failed?30000:10000)}
+  }
+ }
+ document.addEventListener('visibilitychange',poll)
+ const clock=setInterval(()=>{if(!document.hidden)render()},1000)
+ dispose=()=>{attempt++;clearTimeout(timer);clearInterval(clock);controller?.abort();document.removeEventListener('visibilitychange',poll)}
+ poll()
+}
+
+const tabs={'Overview':overview,'Live':liveMarkets,'Watchlist':watchlist,'Portfolio':portfolioView,'Trading':paper,'Execution':executionLab,'Forecast':outlook,'Experiments':experiments,'Strategies':compare,'Factors':factors,'Volatility':surface,'Treasuries':rates,'Performance':performanceLab,'Monitoring':monitoring,'Architecture':architecture}
 function openTab(name){
  dispose();dispose=redraw=()=>{}
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===name))
