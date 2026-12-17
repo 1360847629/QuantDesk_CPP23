@@ -181,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__=="__main__":
     with HTTPServer(("127.0.0.1",PORT),Handler) as server:
         if "--stream" in sys.argv:
-            iex_feed.start(record="--record" in sys.argv)
+            iex_feed.start(record="--record" in sys.argv,native="--native" in sys.argv)
         print("QuantDesk ready. Open private port 8765 in a browser. Ctrl+C stops the server.",flush=True)
         try:
             server.serve_forever()

@@ -160,8 +160,11 @@ def worker(connect):
             wait=min(60,wait*2)
 
 
-def start(record=False):
-    from websockets.sync.client import connect
+def start(record=False,native=False):
+    if native:
+        from native_ws import connect
+    else:
+        from websockets.sync.client import connect
     global WATCH,recorder
     WATCH=watchlist.load()
     configure()

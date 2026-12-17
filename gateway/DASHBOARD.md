@@ -75,3 +75,30 @@ Recording is opt-in. Each launch creates a new owner-only file outside the repos
 Replay runs offline in its own process. Use speed 0 for maximum throughput or 1 for original arrival timing. Watchlist changes and reconnects reset the displayed book. The report shows total captured event count and the final segment's metrics and trades. No orders or broker connection are involved.
 
 The optional profile reports mean enqueue-attempt to worker delay, mean worker calculation and timing overhead, and full-queue retry count over the measured synthetic run. Retries are repeated attempts, not dropped quotes. Instrumentation affects timings. Run the regular benchmark separately for throughput.
+
+## Native WebSocket and offline packet lab
+
+Build from the repository root with a current libcurl supporting ws and wss, its development headers and C++23. Use only one dashboard process. In the private Codespace run
+
+```sh
+g++ -std=c++23 -O3 -fPIC -shared gateway/ws_client.cpp $(pkg-config --cflags --libs libcurl) -o gateway/ws_client.so
+g++ -std=c++23 -O3 -pthread -fPIC -shared gateway/quote_engine.cpp -o gateway/quote_engine.so
+~/.quantdesk-iex/bin/python -B -m unittest discover -s gateway -p 'test_native.py'
+~/.quantdesk-iex/bin/python -B -m unittest discover -s gateway -p 'test_packets.py'
+~/.quantdesk-iex/bin/python -I -B gateway/dashboard.py --stream --native --record
+```
+
+The optional C++ transport handles TLS WebSocket I/O with libcurl. Python handles subscription state, JSON decoding, event checks and reconnects. Without --native the original Python transport remains available. Stop capture cleanly before replay. Replace the example filename and use a fresh output file each time.
+
+```sh
+cd ~/.quantdesk/recordings
+lab=/workspaces/QuantDesk_CPP23/gateway/packet_lab.py
+~/.quantdesk-iex/bin/python -I -B "$lab" iex-EXAMPLE.jsonl --capture demo.pcap --symbol AAPL --side buy --qty 150 --limit 100
+~/.quantdesk-iex/bin/python -I -B "$lab" demo.pcap --symbol AAPL --side buy --qty 150 --limit 100
+```
+
+Offline only. Each recorded event or reset becomes one UDP datagram between connected localhost sockets. The receiver records actual datagram payloads and receive timestamps in classic PCAP USER0 (147). No Ethernet, IP, UDP header or exchange wire capture. Only load your own trusted files. The reader checks lengths and replays in order at maximum speed. For recorded timing use tape.py. Keep all files private.
+
+One hypothetical immediate-or-cancel limit order is active at replay start. It uses the first valid quote for the symbol, matches only against the opposite displayed price if marketable, caps size at displayed lots times an assumed 100 shares per lot, and cancels the remainder. No queues, subsequent fills, fees, venue routing or trading API. Confirm the source size convention before interpreting results.
+
+Local quote latency covers UDP send through receive, decode, validation, C++ handoff and analytics readback, including the simulated decision for its one quote. File I/O, provider network time and broker execution are excluded. The separate decision_us measures that single decision from local send. Compare unpinned runs with --cpu N (an allowed Linux CPU) to assess worker affinity. Pinning is opt-in and can worsen performance on shared CPUs.

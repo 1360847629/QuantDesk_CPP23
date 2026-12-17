@@ -108,3 +108,18 @@ extern "C" bool read_quote(unsigned slot,double* out) {
 }
 extern "C" unsigned percentiles(double* out) {return stats(ages,out);}
 extern "C" unsigned processing_us(double* out) {return stats(processing,out);}
+
+#ifdef __linux__
+#include <pthread.h>
+#include <sched.h>
+// Pin this library's worker only. The rest of the process remains schedulable.
+extern "C" int pin_worker(int cpu) {
+    cpu_set_t allowed;
+    if(cpu<0 || cpu>=CPU_SETSIZE || sched_getaffinity(0,sizeof allowed,&allowed) ||
+       !CPU_ISSET(cpu,&allowed)) return 0;
+    cpu_set_t chosen;
+    CPU_ZERO(&chosen);
+    CPU_SET(cpu,&chosen);
+    return pthread_setaffinity_np(queue.worker.native_handle(),sizeof chosen,&chosen)==0;
+}
+#endif
