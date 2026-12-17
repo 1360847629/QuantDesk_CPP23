@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HFT performance · QuantDesk</title>
+<meta name="description" content="Compare Linux CPU affinity settings for a C++23 quote worker using 1,000 historical Apple events replayed over local UDP.">
+<link rel="stylesheet" href="desk.css">
+<style>
+main{max-width:1110px;padding:42px 0 64px;width:92%}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.045em;line-height:1.17;margin:12px 0}
+h2{font-size:19px;letter-spacing:-.025em}
+p{color:var(--dim);max-width:76ch;line-height:1.65}
+.kicker,.unit,.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase;color:var(--up)}
+.unit{color:var(--dim);font-size:11px}
+.hero,.tiles{display:grid;grid-template-columns:2.2fr 1fr;gap:16px;margin-top:28px}
+.tiles{grid-template-columns:repeat(3,1fr);margin-top:16px}
+.panel{min-width:0;border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,28px);background:var(--panel)}
+.focus{background:linear-gradient(145deg,#123535,#0e2029);border-color:#23504d;display:flex;flex-direction:column;justify-content:center}
+.focus strong{display:block;color:#73f1ce;font-size:clamp(44px,5vw,66px);letter-spacing:-.06em;line-height:1.3}
+.focus p{color:#c1dadb;margin-top:12px}
+.switch{display:flex;gap:3px;background:#080f19;border-radius:9px;padding:4px}
+.switch button{cursor:pointer;font:600 13px system-ui;border:none;color:var(--dim);background:transparent;padding:7px 15px;border-radius:6px}
+.switch [aria-pressed=true]{color:#04211c;background:var(--up)}
+#chart{margin:24px 0 18px}
+.track,.axis{display:grid;grid-template-columns:88px minmax(0,1fr) 94px;align-items:center;gap:12px;font:13px ui-monospace,monospace}
+.track{margin:20px 0}
+.rail{background:#1b2a3d;border-radius:4px}
+.fill{display:block;background:#8da8d2;height:19px;border-radius:4px}
+.track:nth-child(2) .fill{background:var(--up)}
+.track:nth-child(3) .fill{background:#7cbbff}
+.track b{text-align:right}
+.axis span{grid-column:2;display:flex;justify-content:space-between;color:var(--dim);font-size:11px}
+.tiles b{font-size:29px;display:block;letter-spacing:-.04em;margin:8px 0}
+.tiles p,#definition{font-size:13px}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:bold;font-size:16px}
+details p{max-width:90ch;margin:14px 0}
+.links{display:flex;gap:20px;flex-wrap:wrap;margin-top:20px}
+.links a{color:var(--up);text-decoration:underline;text-underline-offset:4px}
+@media(max-width:760px){.hero,.tiles{grid-template-columns:1fr}.hero{margin-top:18px}main{padding-top:25px}.track,.axis{grid-template-columns:68px minmax(0,1fr) 78px;gap:6px;font-size:12px}header nav{gap:14px}.focus strong{font-size:42px}.tiles b{font-size:24px}}
+</style></head>
+<body><header><a class="brand" href="desk.html"><i>Q</i> QuantDesk</a><nav><a href="desk.html">Workstation</a><a href="hft.html">HFT Lab</a><a href="index.html">Backtest</a></nav></header>
+<main>
+<div class="kicker">HFT research &nbsp; / &nbsp; Linux · C++23</div>
+<h1>Market replay performance</h1>
+<p>How much does CPU placement affect quote processing? We replayed the same 1,000 historical AAPL events five times per setting on a two-CPU Linux Codespace.</p>
+<div class="hero">
+<section class="panel"><div class="row"><h2>Local quote latency</h2>
+<div class="switch" role="group" aria-label="Latency percentile"><button aria-pressed="false">P50</button><button aria-pressed="true">P99</button></div></div>
+<div class="unit">Microseconds · lower is faster</div>
+<div id="chart" aria-label="Latency by worker placement"></div>
+<p id="definition"></p>
+<noscript>Median P99 in microseconds was 678.067 unpinned, 93.885 on CPU 0 and 106.440 on CPU 1. Median P50 was 54.442, 51.405 and 50.976 respectively.</noscript>
+</section>
+<aside class="panel focus" aria-live="polite"><div class="tag" id="tag"></div><strong id="delta"></strong><h2 id="caption"></h2><p id="finding"></p></aside>
+</div>
+<div class="tiles">
+<section class="panel"><div class="unit">Historical input</div><b>1,000 events</b><p>500 quotes and 500 trades from IEX on Dec 16, 2026. Only quotes enter the latency distribution.</p></section>
+<section class="panel"><div class="unit">Payload verification</div><b>1,001 / 1,001</b><p>Every local UDP payload matched the source, including one watchlist reset. The capture stores payloads in PCAP format.</p></section>
+<section class="panel"><div class="unit">Separate synthetic test</div><b>2.41M quotes/s</b><p>The instrumented C++ worker processed 500,000 generated quotes across 30 slots. This test excludes networking and JSON decoding.</p></section>
+</div>
+<details class="panel"><summary>How the benchmark works</summary>
+<p><b>Timing.</b> The clock starts before a local UDP send and stops after receive, JSON decoding, validation, handoff through a single-producer single-consumer queue and C++ analytics readback. One quote also includes a simulated immediate-or-cancel decision. Broker execution, external network transit and disk reads are excluded.</p>
+<p><b>Experiment.</b> The Linux scheduler placed the worker freely in the baseline. The other two settings pinned only the worker to one logical CPU. Each bar shows the median of five per-run percentiles. All runs replayed the same sample at maximum speed. The chart rescales for each percentile.</p>
+<p><b>Limits.</b> Shared CPU load and scheduling can change results. The replay uses local datagrams reconstructed from recorded events. It measures neither exchange packet latency nor live order execution. The public page contains aggregate results only.</p>
+</details>
+<div class="links"><a href="replay-results.csv" download>Download results CSV ↓</a><a href="https://github.com/1360847629/QuantDesk_CPP23/blob/bdb3f9b5e605ed85e24a923feb30c10498db5b2d/gateway/packet_lab.py">Replay code ↗</a><a href="https://github.com/1360847629/QuantDesk_CPP23/blob/bdb3f9b5e605ed85e24a923feb30c10498db5b2d/gateway/quote_engine.cpp">C++ worker ↗</a></div>
+</main>
+<script>
+const labels=['Unpinned','CPU 0','CPU 1'];
+const numbers=[[54.442,51.405,50.976],[678.067,93.885,106.440]];
+const buttons=document.querySelectorAll('.switch button');
+const element=id=>document.getElementById(id);
+function draw(i){
+ const values=numbers[i], best=values.indexOf(Math.min(...values)), max=i?800:60;
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+ element('chart').innerHTML=values.map((v,j)=>'<div class="track"><span>'+labels[j]+'</span><div class="rail"><span class="fill" style="width:'+100*v/max+'%"></span></div><b>'+v.toFixed(3)+' µs</b></div>').join('')+
+ '<div class="axis"><span>0<small>'+max/2+'</small>'+max+'</span></div>';
+ element('definition').textContent=i?'P99 is the time within which 99% of quotes were processed in a run. Each bar shows the median of five runs.':'P50 is the median quote processing time in a run. Each bar shows the median of five runs.';
+ element('tag').textContent=labels[best]+' vs unpinned';
+ element('delta').textContent=((1-values[best]/values[0])*100).toFixed(1)+'%';
+ element('caption').textContent='lower '+buttons[i].textContent+' latency';
+ element('finding').textContent='Pinning the worker to '+labels[best]+' reduced '+buttons[i].textContent+' from '+values[0].toFixed(2)+' to '+values[best].toFixed(2)+' µs in this sample.';
+}
+buttons.forEach((b,i)=>b.onclick=()=>draw(i));
+draw(1);
+</script></body></html>

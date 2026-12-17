@@ -1,0 +1,4 @@
+placement,runs,quotes_per_run,median_p50_us,median_p99_us
+Unpinned,5,500,54.442,678.067
+CPU 0,5,500,51.405,93.885
+CPU 1,5,500,50.976,106.440

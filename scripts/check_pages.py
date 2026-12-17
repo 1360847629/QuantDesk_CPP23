@@ -4,6 +4,19 @@ import sys
 base=sys.argv[1]
 with sync_playwright() as pw:
     browser=pw.chromium.launch()
+    perf=browser.new_page()
+    assert perf.goto(base+"performance.html").ok
+    for width in (1280,375,320):
+        perf.set_viewport_size({"width":width,"height":900})
+        for label,delta in (("P50","6.4%"),("P99","86.2%")):
+            perf.get_by_role("button",name=label,exact=True).click()
+            assert perf.locator("#delta").inner_text()==delta
+            assert perf.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    perf.locator("summary").click()
+    assert perf.locator("details p").first.is_visible()
+    assert "678.067" in perf.request.get(base+"replay-results.csv").text()
+    perf.close()
+    print("VALIDATED replay dashboard and CSV")
     page=browser.new_page()
     page.on("pageerror",lambda err:print(err))
     page.goto(base,wait_until="domcontentloaded")
