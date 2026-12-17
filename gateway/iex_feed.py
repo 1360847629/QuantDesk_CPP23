@@ -15,6 +15,7 @@ lock = threading.Lock()
 quotes, trades = {}, {}
 state = "REST"
 engine = None
+recorder = None
 attempts = 0
 count = 0
 
@@ -51,6 +52,8 @@ def reset(status):
 
 def clear(status):
     global state,count
+    if recorder:
+        recorder.submit({"reset":WATCH})
     quotes.clear()
     trades.clear()
     engine.reset_feed()
@@ -70,6 +73,8 @@ def event(m,now,active=None):
     with lock:
         if s not in WATCH or (active is not None and active!=WATCH):
             return
+        if recorder:
+            recorder.tick(m,now)
         book=quotes if kind=="q" else trades
         if s in book and ts<book[s][0]:
             return
@@ -155,11 +160,15 @@ def worker(connect):
             wait=min(60,wait*2)
 
 
-def start():
+def start(record=False):
     from websockets.sync.client import connect
-    global WATCH
+    global WATCH,recorder
     WATCH=watchlist.load()
     configure()
+    if record:
+        import tape
+        recorder=tape.Recorder()
+        print("Private capture",recorder.path,flush=True)
     threading.Thread(target=worker,args=(connect,),daemon=True).start()
 
 
@@ -184,6 +193,8 @@ def view(table):
         cpu=(ct.c_double*4)()
         engine.processing_us(cpu)
         label=f"{state} · {len(quotes)}/{len(WATCH)} quotes · {len(trades)}/{len(WATCH)} trades seen · {count} events · {attempts} retries"
+    if recorder:
+        label+=" · "+recorder.status
     latency=" · ".join(f"P{k} {v:.2f} ms" for k,v in zip([50,90,99,99.9],p)) if n else "Waiting for quotes"
     timing=" · ".join(f"P{k} {v:.2f} µs" for k,v in zip([50,90,99,99.9],cpu)) if n else "Waiting"
     return (f'<a href="/watch">Search stocks &amp; edit watchlist</a><p>C++ queue to calculation · {timing}</p>'

@@ -58,3 +58,20 @@ g++ -std=c++23 -pthread -O3 gateway/quote_bench.cpp -o /tmp/qd-bench && /tmp/qd-
 ```
 
 This checks 500,000 synthetic updates across 30 slots after warmup. Throughput covers the full run. Percentiles cover only the final 4,096 updates from enqueue attempt through computation, including scheduling and queue delays. They exclude network, parsing and display time.
+
+## Private recording, replay and profiling
+
+Stop the existing stream before starting another. With the shared library built as above, use the following commands from the repository root.
+
+```sh
+~/.quantdesk-iex/bin/python -I -B gateway/dashboard.py --stream --record
+# Ctrl+C finalizes the file. Substitute the printed path below.
+~/.quantdesk-iex/bin/python -I -B gateway/tape.py ~/.quantdesk/recordings/iex-EXAMPLE.jsonl --speed 10
+g++ -std=c++23 -pthread -O3 -DQD_PROFILE gateway/quote_bench.cpp -o /tmp/qd-profile && /tmp/qd-profile
+```
+
+Recording is opt-in. Each launch creates a new owner-only file outside the repository. Keep recordings private and remove old files when finished. Each file stops at 32 MiB or queue saturation. Capture uses a background writer and stores selected quote/trade fields, receipt times, watchlist resets and a SHA-256 footer. This is application event capture, not raw network packets. Stop with Ctrl+C before replay. A forced exit can leave an incomplete file. Integrity is checked at the end before printing results.
+
+Replay runs offline in its own process. Use speed 0 for maximum throughput or 1 for original arrival timing. Watchlist changes and reconnects reset the displayed book. The report shows total captured event count and the final segment's metrics and trades. No orders or broker connection are involved.
+
+The optional profile reports mean enqueue-attempt to worker delay, mean worker calculation and timing overhead, and full-queue retry count over the measured synthetic run. Retries are repeated attempts, not dropped quotes. Instrumentation affects timings. Run the regular benchmark separately for throughput.

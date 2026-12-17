@@ -22,6 +22,9 @@ constexpr unsigned capacity=4096;
 std::array<Quote,30> quotes{};
 std::array<double,capacity> ages{}, processing{};
 Index samples{};
+#ifdef QD_PROFILE
+Index retries{}, worker_ns{}, before_worker_ns{};
+#endif
 struct Queue {
     std::array<Tick,capacity> data{};
     alignas(64) std::atomic<Index> head{};
@@ -43,10 +46,17 @@ struct Queue {
             head.wait(t,std::memory_order_acquire);
             auto x=data[t%capacity];
             if(x.slot==quotes.size()) return;
+#ifdef QD_PROFILE
+            auto begin=Clock::now();
+#endif
             double w=x.bs/(x.bs+x.as);
             quotes[x.slot]={x.ask-x.bid,2*w-1,x.bid+(x.ask-x.bid)*w};
             ages[samples%capacity]=x.age;
             processing[samples++%capacity]=std::chrono::duration<double,std::micro>(Clock::now()-x.sent).count();
+#ifdef QD_PROFILE
+            worker_ns+=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-begin).count();
+            before_worker_ns+=std::chrono::duration_cast<std::chrono::nanoseconds>(begin-x.sent).count();
+#endif
             tail.store(t+1,std::memory_order_release);
         }
     }
@@ -72,13 +82,21 @@ unsigned stats(const std::array<double,capacity>& values,double* out) {
 extern "C" void reset_feed() {
     queue.drain();
     samples=0;
+#ifdef QD_PROFILE
+    retries=worker_ns=before_worker_ns=0;
+#endif
     quotes.fill({});
 }
 extern "C" bool update_quote(unsigned slot,double bid,double ask,double bs,double as,double ms) {
     if(slot>=quotes.size() || !std::isfinite(bid+ask+bs+as+ms) ||
        bid<=0 || ask<bid || bs<=0 || as<=0) return false;
     Tick x{slot,bid,ask,bs,as,ms,Clock::now()};
-    while(!queue.push(x)) std::this_thread::yield(); // backpressure, no silent loss
+    while(!queue.push(x)) {
+#ifdef QD_PROFILE
+        ++retries;
+#endif
+        std::this_thread::yield();
+    }
     return true;
 }
 extern "C" bool read_quote(unsigned slot,double* out) {

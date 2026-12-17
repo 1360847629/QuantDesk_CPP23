@@ -21,4 +21,9 @@ int main() {
              <<" enqueue-to-calculation us p50/p90/p99/p99.9";
     for(double x:p) std::cout<<" "<<x;
     std::cout<<"\n";
+#ifdef QD_PROFILE
+    std::cout<<"Instrumented means (ns): before worker "<<double(before_worker_ns)/n
+             <<", worker including timing "<<double(worker_ns)/n
+             <<", full queue retries "<<retries<<std::endl;
+#endif
 }
