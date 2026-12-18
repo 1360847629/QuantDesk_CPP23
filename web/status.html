@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QuantDesk | System status</title>
+<style>body{font:16px system-ui;background:#101722;color:#e8eef6;max-width:850px;margin:40px auto;padding:0 20px}a{color:#9bcaff}section{background:#192433;padding:20px;border-radius:10px;margin:16px 0}dt{color:#b8c7da;margin-top:12px}dd{margin:4px 0;font-variant-numeric:tabular-nums}button{padding:10px}small{color:#b8c7da}</style>
+<h1>QuantDesk system status</h1><a href="desk.html">Return to workstation</a>
+<p>Read-only checks of the public analytics service. No orders are submitted.</p>
+<button id="refresh">Refresh now</button> <span id="checked" role="status">Waiting for first check</span>
+<section><h2>Cloud analytics</h2><dl><dt>Health</dt><dd id="health">Unknown</dd><dt>HTTP round trip (includes server processing)</dt><dd id="latency">Unknown</dd><dt>Successful checks this page session</dt><dd id="availability">No samples</dd></dl></section>
+<section><h2>Coinbase market data</h2><dl><dt>WebSocket</dt><dd id="connection">Unknown</dd><dt>Monitor process uptime</dt><dd id="uptime">Unknown</dd><dt>Feed failures / events</dt><dd id="events">Unknown</dd><dt>BTC/USD</dt><dd id="btc">Unknown</dd><dt>ETH/USD</dt><dd id="eth">Unknown</dd></dl><small>Last observed trade prices, not executable quotes.</small></section>
+<section><h2>Coverage limits</h2><p>US equity live feed and Level 2: not verified by this page. Continuous 24-hour availability: not measured. Session checks are not a service-level uptime guarantee.</p></section>
+<script>
+const base='https://quantdeskcpp23-production.up.railway.app';
+const put=(id,value)=>document.getElementById(id).textContent=value;
+let total=0,success=0,busy=false;
+async function get(path){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),15000);try{const r=await fetch(base+path,{signal:controller.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(timer)}}
+async function check(){if(busy)return;busy=true;document.getElementById('refresh').disabled=true;const start=performance.now();total++;
+await Promise.allSettled([(async()=>{try{const h=await get('/api/health');if(h.status!=='ok')throw Error('Unexpected health result');success++;put('health','Healthy');put('latency',Math.round(performance.now()-start)+' ms')}catch{put('health','Check failed');put('latency','Unavailable')}finally{put('availability',success+' / '+total+' ('+(100*success/total).toFixed(1)+'%)')}})(),(async()=>{try{const c=await get('/api/crypto/status');put('connection',c.status==='disabled'?'Disabled':c.connected===true?'Connected':'Disconnected / unknown');put('uptime',Number.isFinite(c.uptime_seconds)?Math.floor(c.uptime_seconds/60)+' min':'Unknown');put('events',Number.isFinite(c.failures)&&Number.isFinite(c.events)?c.failures+' / '+c.events:'Unknown');for(const [pair,id] of [['BTC-USD','btc'],['ETH-USD','eth']]){const p=c.products?.[pair];put(id,p?String(p.status)+(Number.isFinite(p.last_price_usd)?' | $'+p.last_price_usd.toLocaleString('en-US'):'')+(Number.isFinite(p.received_seconds_ago)?' | received '+p.received_seconds_ago+' s ago':''):'Unknown')}}catch{for(const id of ['connection','uptime','events','btc','eth'])put(id,'Unavailable')}})()]);
+put('checked','Last checked: '+new Date().toISOString());busy=false;document.getElementById('refresh').disabled=false}
+document.getElementById('refresh').addEventListener('click',check);check();
+</script></html>
