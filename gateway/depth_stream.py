@@ -1,4 +1,5 @@
 """Single-user private depth. A bounded, volatile replay buffer per symbol."""
+from html import escape
 import ctypes as ct
 import json, time, threading, math, statistics
 from collections import deque
@@ -26,13 +27,15 @@ def flow(prev,now):
     B,A,X,Y=prev
     return (x if b>=B else 0)-(X if b<=B else 0)-(y if a<=A else 0)+(Y if a>=A else 0)
 
+UNNAMED="Venue unspecified · individual snapshot"
+
 def frame(msg,code):
     if msg.get("type")!="ORDER_BOOK" or msg.get("symbol")!=code:return
     d=msg["data"]
     venue=d.get("exchange") or msg.get("exchange")
     # Never merge anonymous pushes from potentially different exchanges.
-    if not venue:raise ValueError("Missing exchange")
-    return dict(exchange=str(venue),exchange_data_time_ms=int(d["data_time_ms"]),
+    if not venue:venue=UNNAMED
+    return dict(exchange=str(venue),exchange_data_time_ms=int(d.get("data_time_ms") or d.get("exchange_data_time_ms") or 0),
                 bid_flag=1,ask_flag=1,bid_list=d["bid_list"],ask_list=d["ask_list"],
                 order_volume_precision=d.get("order_volume_precision",0))
 
@@ -49,6 +52,8 @@ class Feed:
         self.count=0
         self.mode="Connecting"
         self.reason=""
+        self.status="Starting"
+        self.pushes=0
         self.retry=0
 
     def active(self):
@@ -57,24 +62,29 @@ class Feed:
     def ingest(self,book,mode):
         stamp=int(book.get("exchange_data_time_ms") or 0)
         venue=str(book.get("exchange") or "Provider")
-        if not -2000<=time.time()*1000-stamp<=15000:return
+        if not -2000<=time.time()*1000-stamp<=15000:
+            if mode=="WebSocket":self.status="Missing or stale book time"
+            return
         page=self.render({"data":[dict(code=self.code,books=[book])]},self.code)
         with self.lock:
             if mode=="REST snapshots" and self.mode=="WebSocket" and self.fresh():return
+            if "<table>" not in page:
+                if mode=="WebSocket":self.status="Push lacks multi-level depth"
+                if mode==self.mode:
+                    self.latest.pop(venue,None)
+                    self.last.pop(venue,None)
+                return
             if mode!=self.mode:
                 self.latest.clear()
                 self.last.clear()
                 self.mode=mode
-            if "<table>" not in page:
-                self.latest.pop(venue,None)
-                self.last.pop(venue,None)
-                return
+            if mode=="WebSocket":self.status="Receiving depth"
             b,a=book["bid_list"][0],book["ask_list"][0]
             scale=10**int(book.get("order_volume_precision",0))
             top=(float(b["price"]),float(a["price"]),b["volume"]/scale,a["volume"]/scale)
             old=self.last.get(venue)
             if old and (stamp<old[0] or (stamp==old[0] and page==old[2])):return
-            delta=flow(old[1] if old and stamp-old[0]<=15000 else None,top)
+            delta=flow(old[1] if venue!=UNNAMED and old and stamp-old[0]<=15000 else None,top)
             extra="Best-level OFI "+("—" if delta is None else f"{delta:+g} shares")
             if engine:
                 result=(ct.c_double*3)()
@@ -92,27 +102,42 @@ class Feed:
     def run(self):
         delay=2
         while self.active():
+            phase="Socket connection"
             try:
                 from websockets.sync.client import connect
                 with connect(URL,open_timeout=6,close_timeout=2,ping_interval=15,ping_timeout=10) as ws:
+                    phase="Authorization"
                     ws.send(json.dumps(dict(action="auth",data=dict(auth_type="oauth2",authorization="Bearer "+self.token))))
                     reply=json.loads(ws.recv(timeout=6))
                     if reply.get("ret_code",0) or not (reply.get("session_id") or (reply.get("data") or {}).get("session_id")):
                         raise ValueError()
+                    phase="Subscription"
+                    self.status="Waiting for order books"
                     ws.send(json.dumps(dict(id="qd",action="subscribe",order_book=[self.code])))
                     last=time.monotonic()
                     while self.active():
                         if time.monotonic()-last>15:raise TimeoutError()
                         try:msg=json.loads(ws.recv(timeout=1))
                         except TimeoutError:continue
-                        if msg.get("ret_code",0) or msg.get("skipped"):raise ValueError()
+                        if msg.get("ret_code",0) or msg.get("skipped"):
+                            phase="Subscription rejected"
+                            raise ValueError()
+                        if msg.get("type")!="ORDER_BOOK":continue
+                        phase="Book decoding"
                         book=frame(msg,self.code)
                         if book:
+                            self.pushes+=1
                             self.ingest(book,"WebSocket")
+                            phase="Stream"
                             last=time.monotonic()
                             delay=2
                     ws.send(json.dumps(dict(id="end",action="unsubscribe",order_book=[self.code])))
-            except Exception:
+            except Exception as exc:
+                self.status=phase+" · "+type(exc).__name__+" · retrying"
+                with self.lock:
+                    if self.mode=="WebSocket":
+                        self.latest.clear()
+                        self.last.clear()
                 self.reason="Stream unavailable"
                 if self.stop.wait(delay):break
                 delay=min(60,delay*2)
@@ -145,5 +170,5 @@ class Feed:
                    if costs else "C++ timing unavailable")
             rows=self.fresh()
             label=self.mode if rows else "Waiting for fresh multi-level data"
-            return (f'<aside data-count="{self.count}">{label} · {self.count} events · {stats}</aside>'+
+            return (f'<aside data-count="{self.count}">{label} · {self.count} events · {stats}<br>WebSocket · {escape(self.status)} · {self.pushes} book messages</aside>'+
                     ("".join(rows) or "Check market hours and permissions. "+self.reason))

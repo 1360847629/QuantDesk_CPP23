@@ -16,7 +16,7 @@ class Stream(unittest.TestCase):
     def test_isolation(self):
         f=self.f
         self.assertIsNone(frame(sample(),"US.MSFT"))
-        with self.assertRaises(ValueError):frame(sample(None),f.code)
+        self.assertIn("unspecified",frame(sample(None),f.code)["exchange"])
         for v in ["NASDAQ","ARCA"]:
             f.ingest(frame(sample(v),f.code),"WebSocket")
         self.assertEqual(len(f.fresh()),2)
@@ -56,3 +56,58 @@ class Stream(unittest.TestCase):
             f.run()
             self.assertEqual(f.count,1)
             self.assertEqual([json.loads(x.args[0])["action"] for x in ws.send.call_args_list],["auth","subscribe","unsubscribe"])
+
+    def test_documented_push(self):
+        f=self.f
+        msg=sample()
+        del msg['data']['exchange']
+        for qty in [123,321]:
+            msg['data']['bid_list'][0]['volume']=qty
+            f.ingest(frame(msg,f.code),'WebSocket')
+        page=f.view(None)
+        self.assertIn('Receiving depth',page)
+        self.assertIn('OFI —',page)
+        self.assertIn('321',page)
+        self.assertNotIn('123</td>',page)
+        self.assertNotIn('NASDAQ',page)
+
+    def test_one_level_keeps_fallback(self):
+        f=self.f
+        b=frame(sample(),f.code)
+        f.ingest(b,'REST snapshots')
+        b['bid_list'].pop()
+        f.ingest(b,'WebSocket')
+        self.assertEqual(f.mode,'REST snapshots')
+        self.assertIn('lacks multi-level',f.status)
+        self.assertTrue(f.fresh())
+
+    def test_loopback(self):
+        try:from websockets.sync.server import serve
+        except ImportError:self.skipTest("Optional websocket dependency")
+        import threading
+        f=self.f
+        def provider(ws):
+            if json.loads(ws.recv())['action']!='auth':return
+            ws.send(json.dumps({'ret_code':0,'data':{'session_id':'fixture'}}))
+            if json.loads(ws.recv())['order_book']!=[f.code]:return
+            msg=sample()
+            del msg['data']['exchange']
+            for q in [111,222]:
+                msg['data']['bid_list'][0]['volume']=q
+                ws.send(json.dumps(msg))
+            ws.recv(timeout=4)
+        with serve(provider,'127.0.0.1',0) as server:
+            threading.Thread(target=server.serve_forever,daemon=True).start()
+            url='ws://127.0.0.1:%d'%server.socket.getsockname()[1]
+            with patch('depth_stream.URL',url):
+                worker=threading.Thread(target=f.run,daemon=True)
+                worker.start()
+                try:
+                    for _ in range(100):
+                        if f.count==2:break
+                        time.sleep(.02)
+                    self.assertEqual(f.count,2,f.status)
+                    self.assertIn('222',f.view(None))
+                finally:
+                    f.stop.set()
+                    worker.join(3)
