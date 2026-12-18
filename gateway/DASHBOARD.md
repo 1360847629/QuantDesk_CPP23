@@ -135,3 +135,16 @@ py -3.11 -m venv .venv
 Replace AAPL with another supported ticker. This requests one order book through the local quote service on port 11111. It polls every two seconds and shows up to ten levels per side. Cumulative totals start at the best quote. Imbalance equals bid shares minus ask shares divided by their combined total, using the visible rows.
 
 The viewer interprets unzoned US exchange timestamps as Eastern time. It hides missing, crossed, invalid or one-level books and hides quotes when either side is older than 15 seconds. Quiet markets may therefore show no depth. Check permissions and your system clock during active trading. No simulated fallback, trading actions, uploads or public data redistribution. Close the window to stop.
+
+## Browser depth with Moomoo
+
+Keep port 8766 private. Use the Python environment with websockets 15 or 16 and run from the project root.
+
+```sh
+g++ -std=c++23 -O3 -fPIC -shared -pthread gateway/quote_engine.cpp -o gateway/quote_engine.so
+python3 -I gateway/moomoo_web.py
+```
+
+Select Connect Moomoo and allow only quote:read. Check the source label. WebSocket means a named venue sent a usable push. REST snapshots are the fallback when pushes are missing, stale or lack venue identity. Updates are processed on receipt and the browser requests the latest rendered view every 400 ms. A change in source resets best-level order flow imbalance (OFI). A missing first value is intentional. OFI compares consecutive received best-price queues, so it cannot recover missed messages or individual order activity. The displayed imbalance covers all returned levels.
+
+Queue timings run from Python submission through receipt of the native result, using a rolling window of up to 1,024 updates. The 500-event volatile replay stores venue views, including snapshot fallback, in receipt order for one ticker. It is private to this single-user process. Select Live to resume. Changing ticker or disconnecting clears access to the previous buffer. Closing the browser stops the upstream subscription after inactivity. Restarting requires new authorization.

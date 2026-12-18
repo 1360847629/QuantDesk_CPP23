@@ -1,4 +1,8 @@
 """Private single-user browser viewer. No trading endpoints or persistent tokens."""
+import sys, threading
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from depth_stream import Feed
 import hmac
 import base64, hashlib, http.client, json, os, re, secrets, time
 from decimal import Decimal
@@ -75,7 +79,10 @@ def depth(data,code):
             total=0
             prev=None
             rows=""
-            for level in book[side+"_list"]:
+            levels=book[side+"_list"]
+            peak=max(Decimal(str(v["volume"])) for v in levels)
+            color="#52e2bf36" if side=="bid" else "#ff869a36"
+            for level in levels:
                 p=Decimal(str(level["price"]))
                 q=Decimal(str(level["volume"]))/(10**n)
                 if not (0<p<10**9 and 0<q<10**13) or (prev is not None and direction*(p-prev)<=0):
@@ -83,7 +90,8 @@ def depth(data,code):
                 if prev is None: best.append(p)
                 prev=p
                 total+=q
-                rows+=f"<tr><td>{p:f}</td><td>{q:f}</td><td>{total:f}</td></tr>"
+                width=float(q*(10**n)/peak)*100
+                rows+=f"<tr style='background:linear-gradient(to right,{color} {width:.2f}%,transparent 0)'><td>{p:f}</td><td>{q:f}</td><td>{total:f}</td></tr>"
             totals.append(total)
             tables.append(f"<table><tr><th>{side.title()} USD</th><th>Shares</th><th>Total</th></tr>{rows}</table>")
         x,y=totals
@@ -98,21 +106,38 @@ LOGIN="""<form method=post action=/connect><button>Connect Moomoo</button></form
 Approve only quote:read. Cancel if payment or additional permissions are requested."""
 VIEW="""<form method=post action=/disconnect><button>Disconnect</button></form>
 <form id=watch><input aria-label=Ticker maxlength=15 value=AAPL><button>Watch</button></form>
-<p id=info></p><article></article><script src=/poll.js></script>"""
+<p>Private memory · last 500 events · cleared on ticker change or disconnect</p>
+<button id=live>Live</button><button id=back>Previous</button><button id=play>Replay</button>
+<input type=range id=seek min=1 max=1 value=1 aria-label="Recorded event">
+<p>OFI measures changes at the best bid and ask between received updates. Timing includes the native queue and Python call, excluding network time.</p><p id=info></p><article></article><script src=/poll.js></script>"""
 JS="""const panel=document.querySelector('article'),info=document.querySelector('#info');
-let symbol='AAPL',timer,generation=0;
+let cursor=0,playing=false,count=0;const seek=document.querySelector("#seek");let symbol='AAPL',timer,generation=0;
 async function poll(){
  const g=generation;
  try{
-  const r=await fetch('/book?t='+encodeURIComponent(symbol),{headers:{'X-Depth':'1'},signal:AbortSignal.timeout(12000)});
+  const r=await fetch('/book?t='+encodeURIComponent(symbol)+(cursor?'&event='+cursor:''),{headers:{'X-Depth':'1'},signal:AbortSignal.timeout(12000)});
   const body=await r.text();if(g!==generation)return;
   if(!r.ok){panel.textContent='';info.textContent='Session or feed unavailable. Reload to reconnect.';return}
-  info.textContent=symbol+' · checking every 3 seconds';panel.innerHTML=body;
+  panel.innerHTML=body;
+  info.textContent=symbol+(cursor?' · REPLAY · event '+cursor:' · Live mode');
+  if(!cursor){
+   count=Number(panel.querySelector('aside')?.dataset.count||0);
+   seek.min=Math.max(1,count-499);seek.max=Math.max(count,1);seek.value=seek.max;
+  }else if(playing){
+   if(cursor<count)seek.value=++cursor;else playing=false;
+  }
  }catch{if(g!==generation)return;panel.textContent='';info.textContent='Disconnected. Retrying…'}
- timer=setTimeout(poll,3000)
+ if(!cursor||playing)timer=setTimeout(poll,400)
 }
-document.querySelector('#watch').onsubmit=e=>{e.preventDefault();symbol=document.querySelector('input').value.trim().toUpperCase();generation++;clearTimeout(timer);panel.textContent='';poll()};
-setInterval(()=>panel.querySelectorAll('section').forEach(s=>{if(Date.now()-Number(s.dataset.ts)>15000)s.replaceWith('Stale depth hidden.')}),500);poll()"""
+function jump(n,auto=false){
+ generation++;clearTimeout(timer);cursor=n;playing=auto;seek.value=n||count;panel.textContent='';poll()
+}
+seek.onchange=()=>{if(count)jump(+seek.value)};
+document.querySelector('#live').onclick=()=>jump(0);
+document.querySelector('#back').onclick=()=>{if(count)jump(Math.max(+seek.min,(cursor||count)-1))};
+document.querySelector('#play').onclick=()=>{if(count)jump(playing?cursor:(cursor&&cursor<count?cursor:+seek.min),!playing)};
+document.querySelector('#watch').onsubmit=e=>{e.preventDefault();symbol=document.querySelector('input').value.trim().toUpperCase();count=0;jump(0)};
+setInterval(()=>panel.querySelectorAll('section').forEach(s=>{if(!cursor&&Date.now()-Number(s.dataset.ts)>15000)s.replaceWith('Stale depth hidden.')}),500);poll()"""
 
 FORM_KEY=secrets.token_bytes(32)
 
@@ -152,9 +177,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(PAGE+"Form expired or blocked. <a href='/'>Open a fresh form</a>",403)
         try:
             if self.command=="POST" and url.path=="/connect":
+                if s.get("feed"):s["feed"].stop.set()
                 self.server.sid=secrets.token_urlsafe(32)
                 return self.send("",303,start(s),self.server.sid)
             if self.command=="POST" and url.path=="/disconnect" and owned:
+                if s.get("feed"):s["feed"].stop.set()
                 s.clear()
                 return self.send("",303,"/")
             if url.path=="/callback" and owned:
@@ -171,7 +198,16 @@ class Handler(BaseHTTPRequestHandler):
                 ticker=parse_qs(url.query)["t"][0]
                 if not re.fullmatch("[A-Z][A-Z0-9.-]{0,14}",ticker):raise ValueError()
                 code="US."+ticker
-                return self.send(depth(post("/api/v1.0/quote/order-book",{"code":code},s["token"]),code))
+                feed=s.get("feed")
+                if not feed or feed.code!=code:
+                    if feed:feed.stop.set()
+                    feed=s["feed"]=Feed(code,s["token"],s["until"],depth)
+                    threading.Thread(target=feed.run,daemon=True).start()
+                event=parse_qs(url.query).get("event",[None])[0]
+                if not event and feed.stop.is_set():
+                    feed.stop=threading.Event()
+                    threading.Thread(target=feed.run,daemon=True).start()
+                return self.send(feed.view(post,int(event) if event else None))
             self.send("",403)
         except Exception:
             self.send(PAGE+"Moomoo request failed. Check authorization and data access. <a href='/'>Return</a>",502)
@@ -183,3 +219,4 @@ if __name__=="__main__":
     server.sid=None
     print(ORIGIN,flush=True)
     server.serve_forever()
+
