@@ -118,3 +118,20 @@ For a permitted feed, install the official databento SDK in that environment and
 ```
 
 Use one process per licensed venue and one symbol per process. Additional choices are XNYS.PILLAR and ARCX.PILLAR. Each requires its own access. These are separate books. No consolidated national order book is implied. A disconnected or stale stream is hidden. Use only trusted files and keep the port private.
+
+
+## Moomoo depth viewer for Windows
+
+This standalone viewer runs on the same PC as [Moomoo OpenD](https://openapi.moomoo.com/moomoo-api-doc/en/opend/opend-intro.html). It needs no Databento key or Alpaca credentials. Use an existing account with US order book API permission. Check the entitlement and price before proceeding. App access may differ from API access. Keep OpenD on localhost, sign in directly there and leave it running. Do not enable trading or expose ports.
+
+From the repository root on the codespaces/paper-readonly branch with Windows Python 3.11 including Tk, run in PowerShell
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install moomoo-api tzdata
+.\.venv\Scripts\python.exe gateway\moomoo_depth.py AAPL
+```
+
+Replace AAPL with another supported ticker. This requests one order book through the local quote service on port 11111. It polls every two seconds and shows up to ten levels per side. Cumulative totals start at the best quote. Imbalance equals bid shares minus ask shares divided by their combined total, using the visible rows.
+
+The viewer interprets unzoned US exchange timestamps as Eastern time. It hides missing, crossed, invalid or one-level books and hides quotes when either side is older than 15 seconds. Quiet markets may therefore show no depth. Check permissions and your system clock during active trading. No simulated fallback, trading actions, uploads or public data redistribution. Close the window to stop.
