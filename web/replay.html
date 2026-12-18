@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Execution lab · QuantDesk</title><link rel="stylesheet" href="desk.css">
+<style>
+main{max-width:1140px;margin:32px auto 60px}h1{margin:6px 0}h2{font-size:19px}
+.box{background:var(--panel);border:1px solid var(--line);padding:20px;border-radius:12px;margin-top:16px;min-width:0}
+form,.numbers{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+label{font-size:13px;color:var(--dim)}input,select,button{width:100%;border:1px solid #3d526b;background:#0b1625;color:white;border-radius:6px;padding:10px;font:inherit;margin-top:5px;min-width:0}
+button{color:#06231b;font-weight:700;background:var(--up);align-self:end}b{display:block;font-size:21px}
+.scroll{overflow:auto}table{width:100%;white-space:nowrap;border-collapse:collapse}th,td{padding:10px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{color:var(--dim)}p{margin:10px 0;line-height:1.6}summary{cursor:pointer;color:var(--up)}svg{width:100%;display:block}#msg{color:#ffda96}
+</style></head><body>
+<header><a class="brand" href="desk.html"><i>Q</i> QuantDesk</a><nav><a href="hft.html">HFT Lab</a><a href="performance.html">Performance</a><a href="markets.html">Markets &amp; risk</a></nav></header>
+<main><small>C++23 / WEBASSEMBLY · OFFLINE SIMULATION</small>
+<h1>Execution lab</h1><p>Compare two ways to schedule a parent order and test a separate two-sided quoting strategy on historical daily bars. All fills are hypothetical.</p>
+<form id="config" class="box">
+<label>ETF<select name="symbol"><option>SPY</option><option>QQQ</option></select></label>
+<label>Sessions<select name="days"><option>5</option><option>10</option><option>20</option><option selected>60</option></select></label>
+<label>Parent side<select name="side"><option value="1">Buy</option><option value="-1">Sell</option></select></label>
+<label>Parent shares<input name="qty" type="number" min="1" max="100000000" value="100000" required></label>
+<label>Inventory cap ± shares<input name="cap" type="number" min="1" max="100000000" value="100" required></label>
+<label>Half-spread (bp)<input name="half" type="number" min="1" max="1000" value="75" required></label>
+<label>Fee (bp)<input name="fee" type="number" step="any" min="0" max="1000" value="0.2" required></label>
+<label>Slippage (bp)<input name="slip" type="number" step="any" min="0" max="1000" value="1" required></label>
+<label>Impact factor (bp)<input name="impact" type="number" step="any" min="0" max="1000" value="50" required></label>
+<label>Participation cap (%)<input name="participation" type="number" step="any" min="0.001" max="100" value="1" required></label>
+<label>Shares ahead in queue<input name="ahead" type="number" min="0" max="100000000" value="2" required></label>
+<button disabled>Run simulation</button></form>
+<p id="msg" role="status">Loading historical bars and the C++ engine…</p>
+<div id="results"></div>
+<details class="box"><summary>Assumptions and limitations</summary>
+<p>TWAP splits remaining shares equally over remaining sessions. VWAP weights them by weekday volume from the previous 20 sessions. Both reschedule unfilled quantity subject to the participation cap. Daily closes approximate execution prices. TWAP and VWAP references use the simple and volume-weighted means of daily closes.</p>
+<p>Costs in basis points equal fees plus slippage plus the impact factor times the square root of filled shares divided by daily volume. Each basis point equals 0.01%. Positive shortfall means a cost versus the previous close at arrival. Unfilled quantity is marked at the final close.</p>
+<p>Each day the maker centers quotes on the prior close, shifting against inventory by up to 75% of the half-spread. Order size is one quarter of the cap rounded down, at least one share, subject to remaining capacity and participation. A fill requires an open inside the quotes and a move strictly beyond just one side. We skip ambiguous sessions. Each qualifying day starts a fresh C++ FIFO queue with the selected shares ahead. A hypothetical opposing market order equals the offered size.</p>
+<p>Daily bars cannot establish actual queue positions or intraday price paths. P&amp;L includes modeled costs and marks inventory to the closing price. No final liquidation, financing, dividend, split or borrow adjustment is modeled. These scenarios are sensitive to assumptions.</p></details>
+</main><script src="matcher.js"></script><script src="replay.js"></script><script src="replay-ui.js"></script></body></html>

@@ -1,4 +1,4 @@
-#include "matching.hpp"
+#include "priority_checks.hpp"
 #include <cmath>
 #include <iostream>
 #include <iomanip>
@@ -11,7 +11,8 @@ struct Bar {double open,high,low,close,volume;};
 struct Result {std::vector<long> ns; double checksum=0;};
 constexpr int count=100000;
 template<class F> void measure(const char* name,int workers,F workload){
-    std::barrier gate(workers+1);
+    Clock::time_point start;
+    std::barrier gate(workers+1,[&]() noexcept {start=Clock::now();});
     std::vector<Result> results(workers);
     std::vector<std::jthread> threads;
     for(int w=0;w<workers;++w) threads.emplace_back([&,w]{
@@ -28,7 +29,7 @@ template<class F> void measure(const char* name,int workers,F workload){
             r.ns.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(b-a).count());
         }
     });
-    auto start=Clock::now();
+
     gate.arrive_and_wait();
     threads.clear();
     double seconds=std::chrono::duration<double>(Clock::now()-start).count();
@@ -46,6 +47,7 @@ template<class F> void measure(const char* name,int workers,F workload){
     std::cout<<"]}";
 }
 int main(){
+    verify_priority();
     std::vector<std::vector<Bar>> data(2);
     int index; Bar bar;
     while(std::cin>>index>>bar.open>>bar.high>>bar.low>>bar.close>>bar.volume){

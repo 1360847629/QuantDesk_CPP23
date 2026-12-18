@@ -95,6 +95,10 @@ def build(folder, executable):
     tape=''.join(' '.join(map(str,[i,*row[1:]]))+'\n'
                  for i,s in enumerate(['SPY','QQQ']) for row in bars[s])
     bench=json.loads(subprocess.check_output([executable],input=tape,text=True))
+    # A broad CI budget catches stalls without treating shared runner jitter as a speedup.
+    for b in bench:
+        if b["samples"]!=100000 or len(b["ns"])!=4 or b["ns"][0]<=0 or b["ns"][2]>50000:
+            raise RuntimeError(f"Benchmark sample or 50 us p99 budget failed: {b}")
     assert len(bench)==4 and all(b['ns']==sorted(b['ns']) and b['rate']>0 for b in bench)
     grid=surface(exchange['options'])
     assert len(grid)>=2 and abs(greeks(100,100,1,.2)[0]-.539827837277)<1e-10
