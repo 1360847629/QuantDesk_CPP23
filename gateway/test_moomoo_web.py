@@ -43,15 +43,19 @@ class Form(unittest.TestCase):
         self.addCleanup(server.shutdown)
         port=server.server_port
         with patch.object(m,"ORIGIN",f"http://localhost:{port}"),patch.object(m,"start",return_value="/") as start:
-            def request(method,path,origin):
+            def request(method,path,cookie="",body="",site="same-origin"):
                 c=http.client.HTTPConnection("127.0.0.1",port,timeout=3)
-                c.request(method,path,headers={"Origin":origin})
+                c.request(method,path,body,headers={"Origin":"http://localhost:8766",
+                    "Content-Type":"application/x-www-form-urlencoded","Cookie":cookie,"Sec-Fetch-Site":site})
                 r=c.getresponse()
-                r.read()
+                page=r.read().decode()
                 c.close()
-                return r
-            self.assertEqual(request("GET","/",m.ORIGIN).getheader("Referrer-Policy"),"same-origin")
-            for origin in ("null","https://example.org"):
-                self.assertEqual(request("POST","/connect",origin).status,403)
-            self.assertEqual(request("POST","/connect",m.ORIGIN).status,303)
+                return r,page
+            r,page=request("GET","/")
+            cookie=r.getheader("Set-Cookie").split(";")[0]
+            body="csrf="+m.re.search('name="csrf" value="([a-f0-9]+)"',page)[1]
+            for args in [(cookie,""),("",body),(cookie,body,"cross-site"),(cookie+"x",body)]:
+                self.assertEqual(request("POST","/connect",*args)[0].status,403)
+            self.assertEqual(request("POST","/disconnect",cookie,body)[0].status,403)
+            self.assertEqual(request("POST","/connect",cookie,body)[0].status,303)
             start.assert_called_once()

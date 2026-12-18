@@ -1,4 +1,5 @@
 """Private single-user browser viewer. No trading endpoints or persistent tokens."""
+import hmac
 import base64, hashlib, http.client, json, os, re, secrets, time
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -113,6 +114,11 @@ async function poll(){
 document.querySelector('#watch').onsubmit=e=>{e.preventDefault();symbol=document.querySelector('input').value.trim().toUpperCase();generation++;clearTimeout(timer);panel.textContent='';poll()};
 setInterval(()=>panel.querySelectorAll('section').forEach(s=>{if(Date.now()-Number(s.dataset.ts)>15000)s.replaceWith('Stale depth hidden.')}),500);poll()"""
 
+FORM_KEY=secrets.token_bytes(32)
+
+def form_token(sid,path):
+    return hmac.digest(FORM_KEY,(sid+":"+path).encode(),"sha256").hex()
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def send(self,body="",status=200,location=None,cookie=None,js=False):
@@ -131,7 +137,19 @@ class Handler(BaseHTTPRequestHandler):
         sid=jar[COOKIE].value if COOKIE in jar else None
         s=self.server.session
         owned=sid and sid==self.server.sid
-        if self.command=="POST" and self.headers.get("Origin")!=ORIGIN:return self.send(PAGE+"Origin check failed. Open the original private viewer URL and retry.",403)
+        if self.command=="POST":
+            length=self.headers.get("Content-Length","")
+            valid=False
+            if (sid and url.path in ("/connect","/disconnect")
+                    and self.headers.get("Sec-Fetch-Site","same-origin")=="same-origin"
+                    and self.headers.get_content_type()=="application/x-www-form-urlencoded"
+                    and length.isdigit() and len(length)<=4 and 0<int(length)<=512):
+                fields=parse_qs(self.rfile.read(int(length)).decode("ascii","replace"))
+                values=fields.get("csrf",[])
+                valid=(len(values)==1 and values[0].isascii() and
+                       secrets.compare_digest(values[0],form_token(sid,url.path)))
+            if not valid:
+                return self.send(PAGE+"Form expired or blocked. <a href='/'>Open a fresh form</a>",403)
         try:
             if self.command=="POST" and url.path=="/connect":
                 self.server.sid=secrets.token_urlsafe(32)
@@ -143,7 +161,11 @@ class Handler(BaseHTTPRequestHandler):
                 finish(s,parse_qs(url.query))
                 return self.send("",303,"/")
             active=owned and s.get("token") and time.time()<s["until"]
-            if url.path=="/":return self.send(PAGE+(VIEW if active else LOGIN))
+            if url.path=="/":
+                browser=sid if owned else secrets.token_urlsafe(32)
+                token=form_token(browser,"/disconnect" if active else "/connect")
+                form=(VIEW if active else LOGIN).replace("</form>",f'<input type="hidden" name="csrf" value="{token}"></form>',1)
+                return self.send(PAGE+form,cookie=browser if not owned else None)
             if url.path=="/poll.js":return self.send(JS,js=True)
             if url.path=="/book" and active and self.headers.get("X-Depth")=="1":
                 ticker=parse_qs(url.query)["t"][0]
