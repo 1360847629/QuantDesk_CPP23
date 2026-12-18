@@ -1,6 +1,7 @@
 """Single-user private depth. A bounded, volatile replay buffer per symbol."""
 from html import escape
 import ctypes as ct
+from decimal import Decimal
 import json, time, threading, math, statistics
 from collections import deque
 from pathlib import Path
@@ -39,6 +40,33 @@ def frame(msg,code):
                 bid_flag=1,ask_flag=1,bid_list=d["bid_list"],ask_list=d["ask_list"],
                 order_volume_precision=d.get("order_volume_precision",0))
 
+class InvalidDepth(ValueError):
+    """Only fixed diagnostic labels may be sent to the UI."""
+
+def normalize(book):
+    # Venue pushes may contain several participant rows at one price.
+    result=dict(book)
+    precision=int(book.get("order_volume_precision") or 0)
+    if not 0<=precision<=9:raise InvalidDepth("Invalid volume precision")
+    result["order_volume_precision"]=precision
+    for side in ("bid","ask"):
+        key=side+"_list"
+        rows=book[key]
+        if not isinstance(rows,list):raise InvalidDepth("Invalid level list")
+        totals={}
+        for row in rows:
+            p=Decimal(str(row["price"]))
+            q=Decimal(str(row["volume"]))
+            if not p.is_finite() or not q.is_finite():raise InvalidDepth("Nonfinite level")
+            if p==0 and q==0:continue
+            if not 0<p<10**9:raise InvalidDepth("Invalid "+side+" price")
+            if not 0<=q<10**22:raise InvalidDepth("Invalid "+side+" size")
+            if q:totals[p]=totals.get(p,Decimal(0))+q
+        result[key]=[dict(price=p,volume=totals[p]) for p in sorted(totals,reverse=side=="bid")]
+    if result["bid_list"] and result["ask_list"] and result["bid_list"][0]["price"]>result["ask_list"][0]["price"]:
+        raise InvalidDepth("Crossed book")
+    return result
+
 class Feed:
     def __init__(self,code,token,until,render):
         self.code,self.token,self.until,self.render=code,token,until,render
@@ -54,6 +82,8 @@ class Feed:
         self.reason=""
         self.status="Starting"
         self.pushes=0
+        self.rejected=0
+        self.problem=""
         self.retry=0
 
     def active(self):
@@ -65,6 +95,7 @@ class Feed:
         if not -2000<=time.time()*1000-stamp<=15000:
             if mode=="WebSocket":self.status="Missing or stale book time"
             return
+        if mode=="WebSocket":book=normalize(book)
         page=self.render({"data":[dict(code=self.code,books=[book])]},self.code)
         with self.lock:
             if mode=="REST snapshots" and self.mode=="WebSocket" and self.fresh():return
@@ -81,7 +112,7 @@ class Feed:
             if mode=="WebSocket":self.status="Receiving depth"
             b,a=book["bid_list"][0],book["ask_list"][0]
             scale=10**int(book.get("order_volume_precision",0))
-            top=(float(b["price"]),float(a["price"]),b["volume"]/scale,a["volume"]/scale)
+            top=(float(b["price"]),float(a["price"]),float(b["volume"])/scale,float(a["volume"])/scale)
             old=self.last.get(venue)
             if old and (stamp<old[0] or (stamp==old[0] and page==old[2])):return
             delta=flow(old[1] if venue!=UNNAMED and old and stamp-old[0]<=15000 else None,top)
@@ -124,13 +155,18 @@ class Feed:
                             raise ValueError()
                         if msg.get("type")!="ORDER_BOOK":continue
                         phase="Book decoding"
-                        book=frame(msg,self.code)
-                        if book:
-                            self.pushes+=1
-                            self.ingest(book,"WebSocket")
-                            phase="Stream"
-                            last=time.monotonic()
-                            delay=2
+                        if msg.get("symbol")!=self.code:continue
+                        self.pushes+=1
+                        last=time.monotonic()
+                        try:
+                            self.ingest(frame(msg,self.code),"WebSocket")
+                        except (ValueError,KeyError,TypeError,ArithmeticError,AttributeError) as err:
+                            self.rejected+=1
+                            self.problem=str(err) if isinstance(err,InvalidDepth) else "Invalid fields ("+type(err).__name__+")"
+                            self.status="Skipped update"
+                            continue
+                        phase="Stream"
+                        delay=2
                     ws.send(json.dumps(dict(id="end",action="unsubscribe",order_book=[self.code])))
             except Exception as exc:
                 self.status=phase+" · "+type(exc).__name__+" · retrying"
@@ -170,5 +206,5 @@ class Feed:
                    if costs else "C++ timing unavailable")
             rows=self.fresh()
             label=self.mode if rows else "Waiting for fresh multi-level data"
-            return (f'<aside data-count="{self.count}">{label} · {self.count} events · {stats}<br>WebSocket · {escape(self.status)} · {self.pushes} book messages</aside>'+
+            return (f'<aside data-count="{self.count}">{label} · {self.count} events · {stats}<br>WebSocket · {escape(self.status)} · {self.pushes} book messages · {self.rejected} rejected {escape(self.problem)}</aside>'+
                     ("".join(rows) or "Check market hours and permissions. "+self.reason))

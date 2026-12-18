@@ -92,6 +92,9 @@ class Stream(unittest.TestCase):
             if json.loads(ws.recv())['order_book']!=[f.code]:return
             msg=sample()
             del msg['data']['exchange']
+            bad=sample()
+            bad['data']['bid_list'][0]['price']=999
+            ws.send(json.dumps(bad))
             for q in [111,222]:
                 msg['data']['bid_list'][0]['volume']=q
                 ws.send(json.dumps(msg))
@@ -107,7 +110,19 @@ class Stream(unittest.TestCase):
                         if f.count==2:break
                         time.sleep(.02)
                     self.assertEqual(f.count,2,f.status)
+                    self.assertEqual((f.pushes,f.rejected),(3,1))
                     self.assertIn('222',f.view(None))
                 finally:
                     f.stop.set()
                     worker.join(3)
+
+    def test_participant_rows(self):
+        from depth_stream import normalize
+        book=frame(sample(),self.f.code)
+        book['bid_list'] += [dict(price="11.00",volume="25",mpid="ABC"),dict(price=0,volume=0)]
+        book['ask_list'] += [dict(price=12,volume=8)]
+        canonical=normalize(book)
+        self.assertEqual([r['volume'] for r in canonical['bid_list']],[125,100])
+        self.assertEqual(canonical['ask_list'][0]['volume'],88)
+        self.f.ingest(book,'WebSocket')
+        self.assertIn('Receiving depth',self.f.view(None))
