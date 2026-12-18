@@ -17,8 +17,8 @@ with sync_playwright() as pw:
     assert "678.067" in perf.request.get(base+"replay-results.csv").text()
     assert perf.goto(base+"replay.html").ok
     perf.locator("#results table").first.wait_for()
-    perf.get_by_label("ETF",exact=True).select_option("QQQ")
-    perf.get_by_label("Parent side").select_option("-1")
+    perf.locator("select[name=symbol]").select_option("QQQ")
+    perf.locator("select[name=side]").select_option("-1")
     perf.get_by_role("button",name="Run simulation").click()
     perf.locator("#results table").first.wait_for()
     assert "QQQ" in perf.locator("#msg").inner_text()
