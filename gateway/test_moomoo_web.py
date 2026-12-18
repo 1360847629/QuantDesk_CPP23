@@ -30,3 +30,28 @@ class Web(unittest.TestCase):
         self.assertNotIn("<table>",view())
         b["exchange_data_time_ms"]=0
         self.assertIn("stale",view())
+
+class Form(unittest.TestCase):
+    def test_connect_origin(self):
+        import threading, http.client
+        server=m.HTTPServer(("127.0.0.1",0),m.Handler)
+        server.sid=None
+        server.session={}
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        port=server.server_port
+        with patch.object(m,"ORIGIN",f"http://localhost:{port}"),patch.object(m,"start",return_value="/") as start:
+            def request(method,path,origin):
+                c=http.client.HTTPConnection("127.0.0.1",port,timeout=3)
+                c.request(method,path,headers={"Origin":origin})
+                r=c.getresponse()
+                r.read()
+                c.close()
+                return r
+            self.assertEqual(request("GET","/",m.ORIGIN).getheader("Referrer-Policy"),"same-origin")
+            for origin in ("null","https://example.org"):
+                self.assertEqual(request("POST","/connect",origin).status,403)
+            self.assertEqual(request("POST","/connect",m.ORIGIN).status,303)
+            start.assert_called_once()

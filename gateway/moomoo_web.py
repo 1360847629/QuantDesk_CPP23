@@ -119,7 +119,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type",("application/javascript" if js else "text/html")+"; charset=utf-8")
         self.send_header("Cache-Control","no-store")
-        self.send_header("Referrer-Policy","no-referrer")
+        self.send_header("Referrer-Policy","same-origin")
         self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
         if location:self.send_header("Location",location)
         if cookie:self.send_header("Set-Cookie",COOKIE+"="+cookie+"; Path=/; HttpOnly; SameSite=Lax"+("; Secure" if NAME else ""))
@@ -131,7 +131,7 @@ class Handler(BaseHTTPRequestHandler):
         sid=jar[COOKIE].value if COOKIE in jar else None
         s=self.server.session
         owned=sid and sid==self.server.sid
-        if self.command=="POST" and self.headers.get("Origin")!=ORIGIN:return self.send("",403)
+        if self.command=="POST" and self.headers.get("Origin")!=ORIGIN:return self.send(PAGE+"Origin check failed. Open the original private viewer URL and retry.",403)
         try:
             if self.command=="POST" and url.path=="/connect":
                 self.server.sid=secrets.token_urlsafe(32)
