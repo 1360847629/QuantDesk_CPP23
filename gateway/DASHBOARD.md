@@ -102,3 +102,19 @@ Offline only. Each recorded event or reset becomes one UDP datagram between conn
 One hypothetical immediate-or-cancel limit order is active at replay start. It uses the first valid quote for the symbol, matches only against the opposite displayed price if marketable, caps size at displayed lots times an assumed 100 shares per lot, and cancels the remainder. No queues, subsequent fills, fees, venue routing or trading API. Confirm the source size convention before interpreting results.
 
 Local quote latency covers UDP send through receive, decode, validation, C++ handoff and analytics readback, including the simulated decision for its one quote. File I/O, provider network time and broker execution are excluded. The separate decision_us measures that single decision from local send. Compare unpinned runs with --cpu N (an allowed Linux CPU) to assess worker affinity. Pinning is opt-in and can worsen performance on shared CPUs.
+
+## Independent US depth collectors
+
+Market watch displays all supplied price levels and cumulative shares per venue, independently of the IEX list. Run the following inside the private Codespace from the project root. The check prints configuration flags only. It cannot establish entitlements.
+
+```sh
+~/.quantdesk-iex/bin/python -I -B gateway/nasdaq_depth.py --check
+```
+
+For a permitted feed, install the official databento SDK in that environment and store DATABENTO_API_KEY in Codespaces secrets. Explicitly verify the dataset and any fees before starting a live subscription. Example for an entitled Nasdaq account
+
+```sh
+~/.quantdesk-iex/bin/python -I -B gateway/nasdaq_depth.py --live AAPL --dataset XNAS.ITCH
+```
+
+Use one process per licensed venue and one symbol per process. Additional choices are XNYS.PILLAR and ARCX.PILLAR. Each requires its own access. These are separate books. No consolidated national order book is implied. A disconnected or stale stream is hidden. Use only trusted files and keep the port private.

@@ -31,3 +31,19 @@ class TestDepth(unittest.TestCase):
             self.assertIn("0 of 12",page)
             self.assertIn("NVDA",page)
             self.assertNotIn("NVDA",panels.c.SYMBOLS)
+
+    def test_multiple_sources(self):
+        with tempfile.TemporaryDirectory() as d:
+            paths={k:(name,Path(d)/k) for k,(name,_) in nd.VENUES.items()}
+            with patch.object(nd,'VENUES',paths):
+                for k,(_,path) in paths.items():
+                    ts=time.time()-(25 if k=='XNYS.PILLAR' else 1)
+                    path.write_text(json.dumps(dict(dataset=k,state='stream',symbol='AMD',ts=ts,
+                                     bids=[["101",20],["100",18]],asks=[["102",12]])))
+                html=nd.venues_panel(dashboard.table)
+                self.assertEqual(html.count('Cumulative shares'),4)
+                self.assertIn('Stale',html)
+                self.assertIn('38',html)
+                paths["ARCX.PILLAR"][1].write_text('bad json')
+                self.assertIn('invalid snapshot hidden',nd.venues_panel(dashboard.table))
+                self.assertFalse(nd.valid_symbol('<bad>'))

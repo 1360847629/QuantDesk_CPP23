@@ -1,5 +1,8 @@
 """Private Nasdaq depth. No network access unless explicitly started with --live."""
 import argparse
+import importlib.util
+import re
+from html import escape
 from collections import Counter
 from decimal import Decimal
 import json
@@ -10,6 +13,20 @@ import time
 
 ROOT = Path.home()/".quantdesk"
 FILE = ROOT/"nasdaq-depth.json"
+
+
+VENUES = {"XNAS.ITCH": ("Nasdaq", FILE),
+          "XNYS.PILLAR": ("NYSE", ROOT/"nyse-depth.json"),
+          "ARCX.PILLAR": ("NYSE Arca", ROOT/"arca-depth.json")}
+
+
+def valid_symbol(s):
+    return isinstance(s,str) and re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}",s)
+
+
+def readiness():
+    return {"key_configured":bool(os.getenv("DATABENTO_API_KEY","").strip()),
+            "sdk_installed":importlib.util.find_spec("databento") is not None}
 
 
 class Book:
@@ -52,22 +69,25 @@ class Book:
                 for p in sorted(self.levels[side],reverse=side=="B")]
 
 
-def publish(data):
+def publish(data,path=FILE):
     ROOT.mkdir(mode=0o700,exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w",dir=ROOT,delete=False) as f:
         json.dump(data,f,allow_nan=False)
-    os.replace(f.name,FILE)
+    os.replace(f.name,path)
 
 
-def stream(symbol):
+def stream(symbol,dataset="XNAS.ITCH"):
+    if not valid_symbol(symbol) or dataset not in VENUES:
+        raise ValueError("Unsupported venue or symbol")
+    path=VENUES[dataset][1]
     import databento as db
     client = db.Live(key=os.environ["DATABENTO_API_KEY"])
     book = Book()
     previous = -10
     instrument = None
-    publish({"state":"waiting"})
+    publish({"state":"waiting"},path)
     try:
-        client.subscribe(dataset="XNAS.ITCH",schema="mbo",symbols=[symbol],
+        client.subscribe(dataset=dataset,schema="mbo",symbols=[symbol],
                          stype_in="raw_symbol",snapshot=True)
         for r in client:
             if isinstance(r,db.ErrorMsg):
@@ -81,23 +101,23 @@ def stream(symbol):
             book.apply(getattr(r.action,"value",r.action),r.order_id,getattr(r.side,"value",r.side),r.price,r.size)
             now = time.monotonic()
             if r.flags & db.RecordFlags.F_LAST and now-previous>=1:
-                publish(dict(state="stream",symbol=symbol,ts=r.ts_recv/1e9,
-                             bids=book.rows("B"),asks=book.rows("A")))
+                publish(dict(state="stream",dataset=dataset,symbol=symbol,ts=r.ts_recv/1e9,
+                             bids=book.rows("B"),asks=book.rows("A")),path)
                 previous = now
     finally:
-        publish({"state":"offline"})
+        publish({"state":"offline"},path)
         client.stop()
 
 
-def panel(table,watch,path=FILE):
-    title = "<h2>Nasdaq Level 2 · single venue</h2>"
+def panel(table,watch,path=FILE,dataset="XNAS.ITCH"):
+    title = f"<h2>{VENUES[dataset][0]} Level 2 · single venue</h2>"
     if not path.exists():
         return title+"<p>Waiting for a private depth source. IEX quotes above show one level only.</p>"
     data = json.loads(path.read_text())
     if data.get("state") not in ("stream","file"):
         return title+"<p>No active depth snapshot.</p>"
     symbol = data["symbol"]
-    if symbol not in watch:
+    if not valid_symbol(symbol) or (watch is not None and symbol not in watch) or data.get("dataset",dataset)!=dataset:
         raise ValueError()
     age = time.time()-float(data["ts"])
     if not 0<=age<1e10:
@@ -105,24 +125,50 @@ def panel(table,watch,path=FILE):
     if data["state"]=="stream" and age>15:
         return title+"<p>Stale stream · depth hidden until the next update.</p>"
     from datetime import datetime, timezone
-    label = "Imported snapshot" if data["state"]=="file" else "Databento · XNAS.ITCH"
+    label = "Imported snapshot" if data["state"]=="file" else "Databento · "+dataset
     stamp = datetime.fromtimestamp(data["ts"],timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     html = title+f"<p>{symbol} · {label} · {stamp} · All supplied levels, aggregated by price</p>"
     for key,direction in [("bids",-1),("asks",1)]:
         rows = []
+        cumulative = 0
         for px,qty in data[key]:
             price = Decimal(str(px))
             if not price.is_finite() or not 0<price<10**9 or type(qty)!=int or qty<=0:
                 raise ValueError()
             if rows and direction*(price-rows[-1][0])<=0:
                 raise ValueError()
-            rows.append((price,qty))
-        html += f'<h3>{key.title()} · {len(rows)} levels</h3><div style="max-height:320px;overflow:auto">'+table(["USD","Shares"],rows,"Empty side")+"</div>"
+            cumulative += qty
+            rows.append((price,qty,cumulative))
+        html += f'<h3>{key.title()} · {len(rows)} levels</h3><div style="max-height:320px;overflow:auto">'+table(["USD","Shares","Cumulative shares"],rows,"Empty side")+"</div>"
     return html
 
 
+def venues_panel(table):
+    missing = [k.split("_")[0] for k,v in readiness().items() if not v]
+    note = ("Missing " + " and ".join(missing)) if missing else "Provider permissions require live verification"
+    parts=["<h2>US equity depth</h2><p>"+escape(note)+
+           ". Separate Nasdaq, NYSE and NYSE Arca books. No consolidated depth.</p>"]
+    for dataset,(name,path) in VENUES.items():
+        if not path.exists():
+            parts.append(f"<p>{name} · no private snapshot</p>")
+            continue
+        try:
+            parts.append(panel(table,None,path,dataset))
+        except (OSError,ValueError,TypeError,KeyError,ArithmeticError,AttributeError,OverflowError):
+            parts.append(f"<p>{name} · invalid snapshot hidden</p>")
+    return "".join(parts)
+
+
 if __name__=="__main__":
-    from panels import WATCH
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--live",choices=WATCH,required=True)
-    stream(parser.parse_args().live)
+    parser=argparse.ArgumentParser()
+    mode=parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--live",metavar="SYMBOL")
+    mode.add_argument("--check",action="store_true")
+    parser.add_argument("--dataset",choices=VENUES,default="XNAS.ITCH")
+    args=parser.parse_args()
+    if args.check:
+        print(json.dumps(readiness()))
+    elif not all(readiness().values()):
+        parser.error("Missing SDK or key. Run --check to inspect configuration.")
+    else:
+        stream(args.live.upper(),args.dataset)

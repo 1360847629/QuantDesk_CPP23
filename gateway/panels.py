@@ -74,7 +74,7 @@ def watch(table,money,fast=False):
     if fast:
         return section(latest)
     import nasdaq_depth
-    return '<h2>IEX quotes · 10-second polling</h2><p>Top of book only · single venue · prices can be stale outside trading hours.</p>'+section(latest)+section(lambda:nasdaq_depth.panel(table,WATCH))
+    return '<h2>IEX quotes · 10-second polling</h2><p>Top of book only · single venue · prices can be stale outside trading hours.</p>'+section(latest)+section(lambda:nasdaq_depth.venues_panel(table))
 
 
 def preview(form):
