@@ -125,4 +125,30 @@ with sync_playwright() as pw:
     assert abs(metrics()['Price']-expected)<.0001
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     print('Verified automatic browser fallback on network failure')
+    status=browser.new_page()
+    assert status.goto(base+"desk.html").ok
+    status.get_by_role("link",name="System status",exact=True).click()
+    status.wait_for_url("**/status.html")
+    api="https://quantdeskcpp23-production.up.railway.app"
+    status.route(api+"/api/health",lambda route:route.fulfill(json={"status":"ok"},headers={"Access-Control-Allow-Origin":"*"}))
+    status.route(api+"/api/crypto/status",lambda route:route.fulfill(json={"connected":True,"uptime_seconds":120,"failures":0,"events":42,"products":{"BTC-USD":{"status":"fresh","last_price_usd":100,"received_seconds_ago":1},"ETH-USD":{"status":"fresh","last_price_usd":10,"received_seconds_ago":2}}},headers={"Access-Control-Allow-Origin":"*"}))
+    status.reload()
+    status.wait_for_function("document.querySelector('#health').textContent==='Healthy' && document.querySelector('#connection').textContent==='Connected' && !document.querySelector('#refresh').disabled")
+    assert status.locator("#latency").inner_text().endswith(" ms")
+    assert "1 / 1" in status.locator("#availability").inner_text()
+    assert "fresh" in status.locator("#btc").inner_text()
+    assert "fresh" in status.locator("#eth").inner_text()
+    for width in (1280,375,320):
+        status.set_viewport_size({"width":width,"height":900})
+        assert status.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    status.unroute(api+"/api/health")
+    status.unroute(api+"/api/crypto/status")
+    status.route(api+"/api/**",lambda route:route.abort())
+    status.locator("#refresh").click()
+    status.wait_for_function("!document.querySelector('#refresh').disabled")
+    assert status.locator("#health").inner_text()=="Check failed"
+    assert status.locator("#btc").inner_text()=="Unavailable"
+    assert "1 / 2" in status.locator("#availability").inner_text()
+    status.close()
+    print("VALIDATED status navigation, packaging, simulated healthy and failed responses, mobile layout")
     browser.close()
