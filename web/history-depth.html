@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Historical depth · QuantDesk</title><link rel="stylesheet" href="desk.css">
+<style>
+main{max-width:1060px;margin:4vh auto;padding:0 16px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:18px 0}
+input,button,select{max-width:100%;background:var(--bg);border:1px solid #405575;color:inherit;border-radius:6px;padding:10px;min-width:0}
+button{cursor:pointer}button:disabled{opacity:.5}#load,#play{background:var(--up);color:#071622;font-weight:bold}
+#seek{width:100%;accent-color:var(--up)}#book{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+table{width:100%;text-align:right;font:14px/1.9 monospace;border-collapse:collapse}td,th{padding:2px 6px}p{color:var(--dim)}#state{overflow-wrap:anywhere}#metrics{font-size:18px}
+</style>
+<header><a class="brand" href="desk.html"><i>Q</i> QuantDesk</a><nav><a href="hft.html">HFT Lab</a><a href="replay.html">Execution lab</a></nav></header>
+<main><strong class="up">NASDAQ / HISTORICAL ONLY</strong><h1>Level 2 replay</h1>
+<p>Rebuild Nasdaq’s displayed orders from a single session of TotalView-ITCH 5.0. This view excludes hidden orders and other exchanges.</p>
+<section><b>1 &nbsp; Choose a recording</b>
+<p>Download <a href="https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/">a Nasdaq sample</a> such as 01302019.NASDAQ_ITCH50.gz (4.8 GB). Keep it compressed. Select the file here and enter a ticker. Processing stays in your browser.</p>
+<form id="form" class="row"><input id="file" type="file" required aria-label="ITCH recording"><label>Ticker <input id="ticker" size="8" maxlength="8" value="AAPL" required></label><button id="load">Build book</button><button type="button" id="stop" hidden>Stop</button></form>
+<p id="state" role="status">Waiting for a file. Reads up to the first 10,000 visible order changes for the selected stock.</p></section>
+<section id="panel" hidden><div class="row"><b id="title"></b><select id="speed" aria-label="Playback speed"><option>1</option><option selected>10</option><option>50</option></select> events/s</div>
+<input id="seek" aria-label="Order event" type="range" min="1">
+<div class="row"><div><button id="prev">← Back</button> <button id="play">Play</button> <button id="next">Next →</button></div><span id="event"></span></div>
+<p id="metrics"></p><div id="book"></div><p>Depth bars compare displayed shares at each price. Times are Eastern. Playback advances by event count, independent of the original time between orders.</p></section></main>
+<script src="itch.js"></script><script>
+const $=id=>document.getElementById(id);
+let worker,timer,events=[],pos=0,book;
+function pause(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function stop(){worker?.terminate();worker=null;$('stop').hidden=true;$('load').disabled=false}
+$('stop').onclick=()=>{stop();$('state').textContent='Processing stopped.'};
+$('form').onsubmit=e=>{
+ e.preventDefault();pause();stop();$('panel').hidden=true;
+ const symbol=$('ticker').value.trim().toUpperCase(),file=$('file').files[0];
+ if(!symbol)return;
+ $('load').disabled=true;$('stop').hidden=false;$('state').textContent='Reading recording…';
+ worker=new Worker('itch.js');
+ worker.onerror=()=>{stop();$('state').textContent='Reader failed. Retry with a valid ITCH recording.'};
+ worker.onmessage=({data:d})=>{
+   if(d.error){stop();$('state').textContent=d.error;return}
+   if(!d.events){$('state').textContent=d.count.toLocaleString()+' messages scanned · '+d.found+' changes';return}
+   stop();events=d.events;pos=0;book=new Ladder();
+   $('state').textContent=file.name+' · '+(d.limited?'Stopped at 10,000 changes':'End of recording');
+   $('title').textContent=symbol+' · Nasdaq · Historical';$('seek').max=events.length;$('panel').hidden=false;
+   show(Math.min(100,events.length));
+ };
+ worker.postMessage({symbol,file});
+};
+function show(n){
+ n=Math.max(1,Math.min(n,events.length));
+ while(pos<n)book.apply(events[pos++]);
+ while(pos>n)book.apply(events[--pos],-1);
+ const {ns,t}=events[pos-1],time=new Date(Math.floor(ns/1e6)).toISOString().slice(11,19)+'.'+String(ns%1e9).padStart(9,'0');
+ $('seek').value=pos;$('prev').disabled=pos===1;$('next').disabled=pos===events.length;
+ $('event').textContent=pos+' / '+events.length+' · '+time+' ET · '+({A:'Add',F:'Attributed add',U:'Replace',X:'Cancel',D:'Delete',E:'Execution',C:'Priced execution'})[t];
+ const b=book.rows('B'),a=book.rows('S'),max=Math.max(1,...b.concat(a).map(r=>r[1]));
+ $('metrics').textContent=b.length&&a.length?'Mid $'+((b[0][0]+a[0][0])/20000).toFixed(5)+'  ·  Spread $'+((a[0][0]-b[0][0])/10000).toFixed(4):'Waiting for both sides';
+ $('book').innerHTML=[b,a].map((rows,i)=>{
+ let sum=0,color=i?'#ff869a':'#52e2bf';
+ return '<table style="align-self:start"><tr style="color:'+color+'"><th>'+(i?'Ask':'Bid')+' USD</th><th>Shares</th><th>Total</th></tr>'+rows.map(([p,q])=>'<tr style="background:linear-gradient(to left,'+color+'26 '+100*q/max+'%,transparent 0)"><td>'+(p/10000).toFixed(4)+'</td><td>'+q+'</td><td>'+(sum+=q)+'</td></tr>').join('')+'</table>';
+ }).join('');
+ if(pos===events.length)pause();
+}
+$('seek').oninput=e=>{pause();show(+e.target.value)};
+$('prev').onclick=()=>{pause();show(pos-1)};
+$('next').onclick=()=>{pause();show(pos+1)};
+$('play').onclick=()=>{if(timer)return pause();if(pos===events.length)show(1);$('play').textContent='Pause';timer=setInterval(()=>show(pos+1),1000/+$('speed').value)};
+$('speed').onchange=pause;
+</script></html>

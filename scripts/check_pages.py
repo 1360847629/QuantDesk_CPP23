@@ -4,6 +4,8 @@ import sys
 base=sys.argv[1]
 with sync_playwright() as pw:
     browser=pw.chromium.launch()
+    from check_itch import check_itch
+    check_itch(browser,base)
     perf=browser.new_page()
     assert perf.goto(base+"performance.html").ok
     for width in (1280,375,320):
