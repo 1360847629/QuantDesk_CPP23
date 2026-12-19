@@ -6,6 +6,10 @@ import platform
 import statistics
 import subprocess
 import sys
+import time
+import threading
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from datetime import datetime, timezone
 
 sys.path.insert(0, str(Path('reviewed/research').resolve()))
@@ -62,8 +66,31 @@ def build(folder, executable):
     folder.mkdir(exist_ok=True,parents=True)
     stocks, candles={},{}
     read, equity=markets.read,markets.equity
+    fred_lock = threading.Lock()
     def capture_response(url):
-        payload=read(url)
+        if urlsplit(url).hostname == 'fred.stlouisfed.org':
+            # Serialize FRED requests and retry transient provider errors only.
+            with fred_lock:
+                for attempt in range(4):
+                    try:
+                        payload=read(url)
+                        break
+                    except (URLError, TimeoutError) as exc:
+                        if isinstance(exc, HTTPError) and exc.code not in (408, 429, 500, 502, 503, 504):
+                            raise
+                        if attempt == 3:
+                            raise
+                        delay=2**(attempt+1)
+                        if isinstance(exc, HTTPError):
+                            retry_after=exc.headers.get('Retry-After', '') if exc.headers else ''
+                            if retry_after.isdigit():
+                                if int(retry_after)>60:
+                                    raise
+                                delay=max(delay,int(retry_after))
+                        print(f'FRED request failed ({exc}); retrying in {delay}s', flush=True)
+                        time.sleep(delay)
+        else:
+            payload=read(url)
         if '/finance/chart/' in url:
             key=url.split('/chart/')[1].split('?')[0]
             item=json.loads(payload)['chart']['result'][0]
