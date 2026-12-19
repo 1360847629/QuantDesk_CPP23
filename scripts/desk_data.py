@@ -3,6 +3,10 @@ import json
 import hashlib
 import csv
 import io
+import re
+import os
+from urllib.parse import urlencode
+from html.parser import HTMLParser
 import math
 from pathlib import Path
 import platform
@@ -140,6 +144,70 @@ def build(folder, executable):
                 return out.getvalue()
             except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
                 print(f'BLS alternative unavailable for {symbol}: {exc}', flush=True)
+        if symbol in ('GDP','FEDFUNDS'):
+            try:
+                if symbol == 'GDP':
+                    key = os.getenv('BEA_API_KEY')
+                    if not key:
+                        raise ValueError('Free BEA API key not configured')
+                    query = urlencode(dict(UserID=key,method='GetData',datasetname='NIPA',
+                                           TableName='T10105',Frequency='Q',Year='ALL',ResultFormat='JSON'))
+                    try:
+                        result = json.loads(read('https://apps.bea.gov/api/data/?'+query))
+                    except (URLError, TimeoutError):
+                        raise ValueError('BEA request failed') from None
+                    rows = {}
+                    for item in result['BEAAPI']['Results']['Data']:
+                        if item['LineNumber'] != '1' or item['SeriesCode'] != 'A191RC':
+                            continue
+                        period = re.fullmatch(r'(\d{4})Q([1-4])',item['TimePeriod'])
+                        if not period or item['CL_UNIT'] != 'Level' or str(item['UNIT_MULT']) != '9':
+                            raise ValueError('Unexpected BEA GDP units or period')
+                        y,q = map(int,period.groups())
+                        rows[f'{y:04d}-{3*q-2:02d}-01'] = float(item['DataValue'].replace(',',''))
+                    mode, count, limit, step = 'BEA direct',80,245,3
+                else:
+                    class Table(HTMLParser):
+                        def __init__(self):
+                            super().__init__()
+                            self.rows=[]; self.row=None; self.cell=None
+                        def handle_starttag(self,tag,attrs):
+                            if tag=='tr': self.row=[]
+                            if tag in ('td','th') and self.row is not None: self.cell=[]
+                        def handle_data(self,data):
+                            if self.cell is not None: self.cell.append(data)
+                        def handle_endtag(self,tag):
+                            if tag in ('td','th') and self.cell is not None:
+                                self.row.append(''.join(self.cell).strip()); self.cell=None
+                            if tag=='tr' and self.row is not None:
+                                self.rows.append(self.row); self.row=None
+                    parser=Table()
+                    parser.feed(read('https://www.federalreserve.gov/datadownload/Preview.aspx?pi=400&preview=H15%2FH15%2FRIFSPFF_N.M&rel=h15'))
+                    rows={}
+                    for row in parser.rows:
+                        if len(row)==3 and row[0]=='H15/H15/RIFSPFF_N.M' and re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])',row[1]):
+                            rows[row[1]+'-01']=float(row[2])
+                    mode, count, limit, step = 'Federal Reserve H.15 direct',240,125,1
+                ordered=sorted(rows.items())[-count:]
+                if len(ordered)!=count or not all(math.isfinite(v) and v>=0 for d,v in ordered):
+                    raise ValueError('Incomplete or invalid official history')
+                for (a,_),(b,_) in zip(ordered,ordered[1:]):
+                    x,y=datetime.fromisoformat(a),datetime.fromisoformat(b)
+                    if (y.year-x.year)*12+y.month-x.month!=step:
+                        raise ValueError('Official history gap')
+                age=(datetime.now(timezone.utc).date()-datetime.fromisoformat(ordered[-1][0]).date()).days
+                if not 0<=age<=limit:
+                    raise ValueError('Official observations outside freshness limit')
+                macro_sources[symbol]=dict(mode=mode,through=ordered[-1][0])
+                out=io.StringIO()
+                writer=csv.writer(out)
+                writer.writerow(['observation_date',symbol])
+                writer.writerows(ordered)
+                print(f'Official {mode} {symbol} through {ordered[-1][0]}',flush=True)
+                return out.getvalue()
+            except (URLError,TimeoutError,ValueError,KeyError,IndexError,TypeError) as exc:
+                # Never print a BEA request URL containing its API key.
+                print(f'Official alternative unavailable for {symbol}: {type(exc).__name__}',flush=True)
         return cached_macro(symbol)
     def capture_response(url):
         if urlsplit(url).hostname == 'fred.stlouisfed.org':
