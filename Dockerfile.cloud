@@ -4,6 +4,7 @@ WORKDIR /app/research
 COPY src /app/src
 COPY research/*.py research/*.cpp research/*.proto research/build.sh ./
 RUN bash build.sh && rm -f bench
+RUN python -m pip install --no-cache-dir cryptography==51.0.1
 FROM python:3.12-slim-trixie
 COPY --from=build /usr/local /usr/local
 COPY --from=build /app/research /app/research
