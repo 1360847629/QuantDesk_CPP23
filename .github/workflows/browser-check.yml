@@ -75,7 +75,7 @@ jobs:
           python scripts/test_warehouse.py
           python scripts/public_dashboard.py
           cp reviewed/research/{markets.html,markets.js,depth.js} dist/
-          sed -i '/const rows=data.macro\[s\],last=rows.at(-1)/a\  add(panel,"p",data.macro_sources?.[s]?.mode === "previously published FRED observations" ? "FRED unavailable during refresh · verified cached observations through " + last[0] : "FRED observations through " + last[0])' dist/markets.js
+          python -c 'from pathlib import Path; p=Path("dist/markets.js"); s=p.read_text(); a="  const rows=data.macro[s],last=rows.at(-1)"; assert s.count(a)==1; p.write_text(s.replace(a,a+"\n  add(panel, \"p\", (data.macro_sources?.[s]?.mode || \"FRED source\") + \" · observations through \" + last[0])"))'
           em++ src/order_demo.cpp -Ireviewed/src --no-entry -std=c++23 -O3 -fexceptions \
             -sMODULARIZE=1 -sEXPORT_NAME=createMatcher -sALLOW_MEMORY_GROWTH=1 \
             -sEXPORTED_FUNCTIONS='["_submit_order"]' -sEXPORTED_RUNTIME_METHODS='["ccall"]' -o dist/matcher.js
