@@ -49,14 +49,54 @@ def order_book(symbol, depth=60):
             "received_unix": time.time(), "freshness_verified": False,
             "snapshot": data[0]}
 
+def book_metrics(snapshot, now=None, max_age=30):
+    """Calculate per-book metrics without combining different venues."""
+    import math
+    now = time.time() if now is None else now
+    books = snapshot.get("books")
+    if not isinstance(books, list):
+        raise ValueError("Missing books")
+    output = []
+    for book in books:
+        def levels(side):
+            rows = book.get(side)
+            if not isinstance(rows, list):
+                raise ValueError("Invalid book side")
+            pairs = [(float(x["price"]), float(x["volume"])) for x in rows]
+            if any(not math.isfinite(p) or not math.isfinite(v) or p <= 0 or v < 0 for p,v in pairs):
+                raise ValueError("Invalid price or volume")
+            return pairs
+        bids, asks = levels("bid_list"), levels("ask_list")
+        bid = max((p for p,v in bids), default=None)
+        ask = min((p for p,v in asks), default=None)
+        bv, av = sum(v for p,v in bids), sum(v for p,v in asks)
+        ts = book.get("exchange_data_time_ms")
+        age = now - ts/1000 if isinstance(ts, int) and ts > 0 else None
+        valid = bid is not None and ask is not None and ask >= bid
+        mid = (bid+ask)/2 if valid else None
+        spread = ask-bid if valid else None
+        output.append({"exchange": book.get("exchange"), "bid_levels": len(bids),
+                       "ask_levels": len(asks), "best_bid": bid, "best_ask": ask,
+                       "mid_price": mid, "spread": spread,
+                       "spread_bps": spread/mid*10000 if mid else None,
+                       "volume_imbalance": (bv-av)/(bv+av) if bids and asks and bv+av else None,
+                       "exchange_data_time_ms": ts, "data_age_seconds": age,
+                       "timestamp_status": "unknown" if age is None or age < 0 else ("recent" if age <= max_age else "stale"),
+                       "multi_level": len(bids)>1 and len(asks)>1})
+    return output
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("symbol")
+    parser.add_argument("--analytics", action="store_true", help="Print private snapshot analytics")
     args = parser.parse_args()
     try:
         result = order_book(args.symbol)
-        print(json.dumps({k:v for k,v in result.items() if k != "snapshot"}))
+        summary = {k:v for k,v in result.items() if k != "snapshot"}
+        if args.analytics:
+            summary["books"] = book_metrics(result["snapshot"])
+        print(json.dumps(summary))
     except Exception as exc:
         print("Order book check failed:", type(exc).__name__)
         raise SystemExit(1)
