@@ -6,6 +6,7 @@ import math
 import sqlite3
 import subprocess
 import time
+import threading
 from pathlib import Path
 from statistics import mean, pstdev
 
@@ -47,12 +48,110 @@ def traded_closes(rows, end):
                   and math.isfinite(row[5]) and row[5] > 0)
 
 
-def poll(db):
+class TradeStream:
+    """Track event-time closes, excluding the first partial minute after reconnect."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.state = "starting"
+        self.last = {}
+        self.bars = {a: {} for a in ASSETS}
+        self.start = 0
+
+    def reset(self, state, now):
+        with self.lock:
+            self.state = state
+            self.start = int(now)//60*60 + 60
+            self.last.clear()
+            for bars in self.bars.values():
+                bars.clear()
+
+    def accept(self, trade, now):
+        product = trade.get("product_id")
+        if product not in ("BTC-USD", "ETH-USD"):
+            return
+        asset = product[:3]
+        stamp = dt.datetime.fromisoformat(trade["time"].replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            return
+        t = stamp.timestamp()
+        price, size = float(trade["price"]), float(trade["size"])
+        if not (0 < price < math.inf and 0 < size < math.inf and -2 <= now-t <= 15):
+            return
+        with self.lock:
+            if t < self.last.get(asset, 0):
+                return
+            self.last[asset] = t
+            if t >= self.start:
+                bars = self.bars[asset]
+                bars[int(t)//60*60+60] = price
+                if len(bars) > 40:
+                    del bars[min(bars)]
+
+    def snapshot(self, now):
+        with self.lock:
+            data = {a: {t: p for t, p in bars.items() if t <= now-3}
+                    for a, bars in self.bars.items()}
+            info = dict(connection=self.state, trades=dict(self.last),
+                        completed={a: len(v) for a, v in data.items()})
+            ready = all(now-self.last.get(a, -math.inf) <= 30 for a in ASSETS)
+            return info, data if ready else None
+
+    def session(self, ws, advanced):
+        products = [a+"-USD" for a in ASSETS]
+        if advanced:
+            for channel in ("market_trades", "heartbeats"):
+                ws.send(json.dumps(dict(type="subscribe", product_ids=products, channel=channel)))
+        else:
+            ws.send(json.dumps(dict(type="subscribe", product_ids=products,
+                                    channels=["matches", "heartbeat"])))
+        opened = time.time()
+        self.reset("advanced" if advanced else "exchange", opened)
+        while True:
+            msg = json.loads(ws.recv(timeout=12))
+            now = time.time()
+            if msg.get("type") == "error":
+                raise ValueError("subscription rejected")
+            if advanced and msg.get("channel") == "market_trades":
+                for event in msg["events"]:
+                    for trade in sorted(event["trades"], key=lambda x: x["time"]):
+                        self.accept(trade, now)
+            elif not advanced and msg.get("type") == "match":
+                self.accept(msg, now)
+            if any(now-self.last.get(a, opened) > 60 for a in ASSETS):
+                raise TimeoutError("missing current trades")
+
+    def run(self):
+        from websockets.sync.client import connect
+        endpoints = ("wss://ws-feed.exchange.coinbase.com", "wss://advanced-trade-ws.coinbase.com")
+        attempt = 0
+        while True:
+            index = attempt % 2
+            started = time.monotonic()
+            try:
+                with connect(endpoints[index], open_timeout=8, close_timeout=3) as ws:
+                    self.session(ws, bool(index))
+            except Exception as exc:
+                error = f"{endpoints[index]} {type(exc).__name__}: {str(exc)[:100]}"
+                self.reset(error, time.time())
+                print(json.dumps(dict(websocket_error=error)), flush=True)
+            attempt = (1-index) if time.monotonic()-started > 120 else attempt+1
+            time.sleep(min(30, 2**min(attempt, 5)))
+
+
+def poll(db, stream=None):
     diagnostics = {}
     end = int(time.time()) // 60 * 60
-    for source in ("exchange", "advanced", "unbounded"):
+    if stream:
+        diagnostics["ws_info"], live = stream.snapshot(time.time())
+    else:
+        live = None
+    for source in ("websocket", "exchange", "advanced", "unbounded"):
         try:
-            if source == "unbounded":
+            if source == "websocket":
+                if live is None:
+                    continue
+                data = live
+            elif source == "unbounded":
                 data = {a: traded_closes(candles(a), end)
                         for a in ASSETS}
             else:
@@ -213,12 +312,15 @@ def main():
     args.directory.mkdir(parents=True, exist_ok=True)
     replay = args.mode == "replay"
     db = ledger(args.directory / ("replay.sqlite" if replay else "paper1000.sqlite"))
+    if args.mode == "run":
+        stream = TradeStream()
+        threading.Thread(target=stream.run, daemon=True).start()
     while True:
         status = "report"
         latest, source, closes = {}, None, {}
         try:
             if args.mode == "run":
-                status, source, closes = poll(db)
+                status, source, closes = poll(db, stream)
                 latest = {a: t - 60 for a, t in closes[source].items()} if source else {}
             elif replay:
                 data = {a: series(candles(a)) for a in ASSETS}
