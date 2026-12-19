@@ -39,7 +39,12 @@ def recent(asset, source, end):
         payload = public_get(f"{url}?start={start}&end={end}&granularity=ONE_MINUTE")
         rows = [(int(c["start"]), float(c["low"]), float(c["high"]), float(c["open"]),
                  float(c["close"]), float(c["volume"])) for c in payload["candles"]]
-    return {t: v for t, v in series(rows).items() if t <= end}
+    return traded_closes(rows, end)
+
+
+def traded_closes(rows, end):
+    return series(row for row in rows if row[0] + 60 <= end
+                  and math.isfinite(row[5]) and row[5] > 0)
 
 
 def poll(db):
@@ -48,7 +53,7 @@ def poll(db):
     for source in ("exchange", "advanced", "unbounded"):
         try:
             if source == "unbounded":
-                data = {a: {t: v for t, v in series(candles(a)).items() if t <= end}
+                data = {a: traded_closes(candles(a), end)
                         for a in ASSETS}
             else:
                 data = {a: recent(a, source, end) for a in ASSETS}
@@ -56,6 +61,12 @@ def poll(db):
         except (subprocess.SubprocessError, ValueError, TypeError, KeyError, OSError,
                 OverflowError) as exc:
             diagnostics[source] = type(exc).__name__
+            continue
+        # A feed may carry the last trade forward under new timestamps.
+        flat = [a for a, bars in data.items() if len(bars) >= 5 and
+                len({bars[t] for t in sorted(bars)[-5:]}) == 1]
+        if flat:
+            diagnostics[source]["flat"] = flat
             continue
         status = process(db, data, time.time())
         if status == "fresh":
