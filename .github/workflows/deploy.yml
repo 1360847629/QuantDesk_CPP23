@@ -68,6 +68,8 @@ jobs:
             -o dist/engine.js
 
       - name: Build the public market analytics and verify both pages
+        env:
+          BEA_API_KEY: ${{ secrets.BEA_API_KEY }}
         run: |
           (cd reviewed/research && bash build.sh)
           python -m pip install reportlab duckdb==1.4.3 numpy Markdown==3.7 playwright httpx XlsxWriter==3.2.5
