@@ -86,6 +86,7 @@ jobs:
           python scripts/test_warehouse.py
           python scripts/public_dashboard.py
           cp reviewed/research/{markets.html,markets.js,depth.js} dist/
+          sed -i '/const rows=data.macro\[s\],last=rows.at(-1)/a\  add(panel,"p",data.macro_sources?.[s]?.mode === "previously published FRED observations" ? "FRED unavailable during refresh · verified cached observations through " + last[0] : "FRED observations through " + last[0])' dist/markets.js
           em++ src/order_demo.cpp -Ireviewed/src --no-entry -std=c++23 -O3 -fexceptions \
             -sMODULARIZE=1 -sEXPORT_NAME=createMatcher -sALLOW_MEMORY_GROWTH=1 \
             -sEXPORTED_FUNCTIONS='["_submit_order"]' -sEXPORTED_RUNTIME_METHODS='["ccall"]' -o dist/matcher.js

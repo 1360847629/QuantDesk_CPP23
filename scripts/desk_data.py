@@ -1,11 +1,18 @@
 """Build dashboard and existing feeds from the same provider responses."""
 import json
+import hashlib
+import csv
+import io
 import math
 from pathlib import Path
 import platform
 import statistics
 import subprocess
 import sys
+import time
+import threading
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit, parse_qs
 from datetime import datetime, timezone
 
 sys.path.insert(0, str(Path('reviewed/research').resolve()))
@@ -62,8 +69,60 @@ def build(folder, executable):
     folder.mkdir(exist_ok=True,parents=True)
     stocks, candles={},{}
     read, equity=markets.read,markets.equity
+    fred_lock = threading.Lock()
+    macro_sources = {}
+    cached_history = None
+    def cached_macro(symbol):
+        nonlocal cached_history
+        if cached_history is None:
+            base = 'https://1360847629.github.io/QuantDesk_CPP23/feeds/'
+            marker = json.loads(read(base+'refresh.json'))
+            raw = read(base+'history.json')
+            if hashlib.sha256(raw.encode('utf-8')).hexdigest() != marker['files']['history.json']:
+                raise ValueError('Published history digest mismatch')
+            cached_history = json.loads(raw)
+            if cached_history.get('errors'):
+                raise ValueError('Published history contains errors')
+        rows = cached_history['macro'][symbol]
+        dates = [datetime.fromisoformat(d).date() for d, v in rows]
+        limit = 245 if symbol == 'GDP' else 125
+        age = (datetime.now(timezone.utc).date()-dates[-1]).days
+        if not rows or dates != sorted(set(dates)) or not 0 <= age <= limit or not all(math.isfinite(v) for d,v in rows):
+            raise ValueError('Cached macro series failed validation')
+        macro_sources[symbol] = dict(mode='previously published FRED observations', through=rows[-1][0])
+        print(f'FRED unavailable: using verified published {symbol} through {rows[-1][0]}', flush=True)
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(['observation_date',symbol])
+        writer.writerows(rows)
+        return out.getvalue()
     def capture_response(url):
-        payload=read(url)
+        if urlsplit(url).hostname == 'fred.stlouisfed.org':
+            # Serialize FRED requests and retry transient provider errors only.
+            with fred_lock:
+                for attempt in range(4):
+                    try:
+                        payload=read(url)
+                        symbol=parse_qs(urlsplit(url).query)['id'][0]
+                        macro_sources[symbol]=dict(mode='FRED direct')
+                        break
+                    except (URLError, TimeoutError) as exc:
+                        if attempt == 3 or (isinstance(exc, HTTPError) and exc.code not in (408, 429, 500, 502, 503, 504)):
+                            print(f'FRED direct request failed: {exc}', flush=True)
+                            payload=cached_macro(parse_qs(urlsplit(url).query)['id'][0])
+                            break
+                        delay=2**(attempt+1)
+                        if isinstance(exc, HTTPError):
+                            retry_after=exc.headers.get('Retry-After', '') if exc.headers else ''
+                            if retry_after.isdigit():
+                                if int(retry_after)>60:
+                                    payload=cached_macro(parse_qs(urlsplit(url).query)['id'][0])
+                                    break
+                                delay=max(delay,int(retry_after))
+                        print(f'FRED request failed ({exc}); retrying in {delay}s', flush=True)
+                        time.sleep(delay)
+        else:
+            payload=read(url)
         if '/finance/chart/' in url:
             key=url.split('/chart/')[1].split('?')[0]
             item=json.loads(payload)['chart']['result'][0]
@@ -82,6 +141,7 @@ def build(folder, executable):
     markets.read,markets.equity=capture_response,keep
     try:
         history=markets.archive()
+        history['macro_sources']=macro_sources
     finally:
         markets.read,markets.equity=read,equity
     exchange=markets.capture()
