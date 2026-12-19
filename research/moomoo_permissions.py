@@ -8,7 +8,7 @@ import time
 import uuid
 import urllib.request
 import urllib.error
-from cryptography.hazmat.primitives.serialization import load_pem_private_key
+from cryptography.hazmat.primitives.serialization import load_pem_private_key, load_der_private_key
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 def signed_headers(app_key, key, path, query="", timestamp=None):
@@ -22,11 +22,14 @@ def main():
     try:
         app_key = os.environ["MOOMOO_APP_KEY"].strip()
         raw = os.environ["MOOMOO_PRIVATE_KEY"].strip().replace("\\n", "\n")
-        key = load_pem_private_key(raw.encode(), password=None)
+        if raw.startswith("-----BEGIN "):
+            key = load_pem_private_key(raw.encode(), password=None)
+        else:
+            key = load_der_private_key(base64.b64decode(raw, validate=True), password=None)
         if not app_key or not isinstance(key, Ed25519PrivateKey):
             raise ValueError("invalid credentials")
     except Exception:
-        print("Credential configuration invalid or unsupported PEM format")
+        print("Credential configuration invalid or unsupported PEM or Base64 DER format")
         return 1
     path = "/api/v1.0/quote/permissions"
     try:
