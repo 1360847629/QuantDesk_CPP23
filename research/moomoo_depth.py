@@ -38,11 +38,16 @@ def order_book(symbol, depth=60):
     if len(raw_response)>1000000:
         raise ValueError("Response too large")
     result = json.loads(raw_response)
-    if not isinstance(result, dict) or result.get("ret_code") != 0 or not isinstance(result.get("data"), dict):
+    if not isinstance(result, dict) or result.get("ret_code") != 0:
         raise ValueError("Provider response not successful")
+    data = result.get("data")
+    if not isinstance(data, list) or len(data) != 1 or not isinstance(data[0], dict):
+        raise ValueError("Expected one order book snapshot")
+    if data[0].get("code") != symbol:
+        raise ValueError("Unexpected snapshot symbol")
     return {"symbol": symbol, "request_ms": round((time.monotonic()-start)*1000),
             "received_unix": time.time(), "freshness_verified": False,
-            "snapshot": result["data"]}
+            "snapshot": data[0]}
 
 if __name__ == "__main__":
     import argparse
