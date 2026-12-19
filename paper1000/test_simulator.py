@@ -63,7 +63,7 @@ class Tests(unittest.TestCase):
             if 'exchange.coinbase' in url:
                 return [[60,1,1,1,1,1]]
             return {'candles':[dict(start=str(t), low='99', high='101', open='100',
-                                    close='100', volume='1') for t in range(0,1380,60)]}
+                                    close=str(100 + (t//60)%2), volume='1') for t in range(0,1380,60)]}
         with patch.object(m.time,'time',return_value=1321), patch.object(m,'public_get',feed):
             self.assertEqual(m.poll(self.db)[:2], ('fresh','advanced'))
             self.assertEqual(m.read(self.db)['stamp'],1320)
@@ -72,4 +72,15 @@ class Tests(unittest.TestCase):
         from unittest.mock import patch
         with patch.object(m,'public_get',side_effect=[OSError(),{},[],[]]):
             self.assertIsNone(m.poll(self.db)[1])
+            self.assertEqual(m.read(self.db)['stamp'],0)
+
+    def test_frozen_window(self):
+        from unittest.mock import patch
+        rows = [[t,100,100,100,100,1] for t in range(0,1320,60)]
+        with patch.object(m.time,'time',return_value=1321), patch.object(
+                m,'public_get',side_effect=[rows,rows,{},rows,rows]):
+            status, source, diagnostics = m.poll(self.db)
+            self.assertIsNone(source)
+            self.assertEqual(diagnostics['exchange']['flat'],['BTC','ETH'])
+            self.assertFalse(m.traded_closes([[0,100,100,100,100,0]],60))
             self.assertEqual(m.read(self.db)['stamp'],0)
