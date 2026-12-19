@@ -3,6 +3,10 @@ import json
 import hashlib
 import csv
 import io
+import re
+import os
+from urllib.parse import urlencode
+from html.parser import HTMLParser
 import math
 from pathlib import Path
 import platform
@@ -96,6 +100,122 @@ def build(folder, executable):
         writer.writerow(['observation_date',symbol])
         writer.writerows(rows)
         return out.getvalue()
+    def alternate_macro(symbol):
+        # BLS publishes the same seasonally adjusted series underlying FRED.
+        ids = {'CPIAUCSL':'CUSR0000SA0', 'UNRATE':'LNS14000000'}
+        if symbol in ids:
+            try:
+                year = datetime.now(timezone.utc).year
+                rows = {}
+                for start in (year-21, year-11, year-1):
+                    end = min(start+9, year)
+                    url = ('https://api.bls.gov/publicAPI/v2/timeseries/data/'+ids[symbol]
+                           +f'?startyear={start}&endyear={end}')
+                    result = json.loads(read(url))
+                    if result['status'] != 'REQUEST_SUCCEEDED':
+                        raise ValueError('BLS request not successful')
+                    series = result['Results']['series'][0]
+                    if series['seriesID'] != ids[symbol]:
+                        raise ValueError('Unexpected BLS series')
+                    for item in series['data']:
+                        month = int(item['period'][1:])
+                        if 1 <= month <= 12 and item['value'] not in ('-', '.'):
+                            date = f"{int(item['year']):04d}-{month:02d}-01"
+                            value = float(item['value'])
+                            if not math.isfinite(value) or value < 0:
+                                raise ValueError('Invalid BLS observation')
+                            rows[date] = value
+                ordered = sorted(rows.items())[-240:]
+                if len(ordered) != 240:
+                    raise ValueError('Incomplete BLS history')
+                for (a,_),(b,_) in zip(ordered,ordered[1:]):
+                    x,y = datetime.fromisoformat(a),datetime.fromisoformat(b)
+                    if (y.year-x.year)*12+y.month-x.month != 1:
+                        print(f'BLS missing observation between {a} and {b}; no interpolation', flush=True)
+                age = (datetime.now(timezone.utc).date()-datetime.fromisoformat(ordered[-1][0]).date()).days
+                if not 0 <= age <= 125:
+                    raise ValueError('BLS observations outside freshness limit')
+                macro_sources[symbol] = dict(mode='BLS direct (missing observations omitted)', through=ordered[-1][0], series=ids[symbol])
+                out = io.StringIO()
+                writer = csv.writer(out)
+                writer.writerow(['observation_date',symbol])
+                writer.writerows(ordered)
+                print(f'Official BLS {symbol} through {ordered[-1][0]}', flush=True)
+                return out.getvalue()
+            except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
+                print(f'BLS alternative unavailable for {symbol}: {exc}', flush=True)
+        if symbol in ('GDP','FEDFUNDS'):
+            try:
+                if symbol == 'GDP':
+                    key = os.getenv('BEA_API_KEY')
+                    if not key:
+                        raise ValueError('Free BEA API key not configured')
+                    query = urlencode(dict(UserID=key,method='GetData',datasetname='NIPA',
+                                           TableName='T10105',Frequency='Q',Year='ALL',ResultFormat='JSON'))
+                    try:
+                        result = json.loads(read('https://apps.bea.gov/api/data/?'+query))
+                    except (URLError, TimeoutError):
+                        raise ValueError('BEA request failed') from None
+                    rows = {}
+                    for item in result['BEAAPI']['Results']['Data']:
+                        if str(item['LineNumber']) != '1' or item['SeriesCode'] != 'A191RC':
+                            continue
+                        period = re.fullmatch(r'(\d{4})Q([1-4])',item['TimePeriod'])
+                        if not period or str(item['UNIT_MULT']) not in ('6','9'):
+                            raise ValueError('Unexpected BEA GDP units or period')
+                        y,q = map(int,period.groups())
+                        rows[f'{y:04d}-{3*q-2:02d}-01'] = float(item['DataValue'].replace(',','')) * 10**(int(item['UNIT_MULT'])-9)
+                    mode, count, limit, step = 'BEA direct',80,245,3
+                else:
+                    # Official NY Fed daily effective rate; monthly arithmetic
+                    # average of published business-day observations, as in H.15.
+                    # Keep this distinct from the historical FRED series until
+                    # overlapping monthly values have been validated.
+                    from collections import defaultdict
+                    daily=defaultdict(dict)
+                    year=datetime.now(timezone.utc).year
+                    for y in range(year-21,year+1):
+                        url=('https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json'
+                             +f'?startDate={y}-01-01&endDate={y}-12-31&type=rate')
+                        for item in json.loads(read(url))['refRates']:
+                            d=item['effectiveDate']
+                            if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',d):
+                                raise ValueError('Unexpected NY Fed date')
+                            daily[d[:7]+'-01'][d]=float(item['percentRate'])
+                    current=datetime.now(timezone.utc).strftime('%Y-%m-01')
+                    rows={d:round(statistics.fmean(v.values()),2) for d,v in daily.items()
+                          if d<current and len(v)>=15}
+                    # Require agreement with published FRED history before using
+                    # a derived monthly series; NY Fed coverage may be shorter.
+                    old={d:float(v) for d,v in list(csv.reader(io.StringIO(cached_macro(symbol))))[1:]}
+                    overlap=sorted(rows.keys() & old.keys())[-24:]
+                    if len(overlap)<12 or any(abs(rows[d]-old[d])>0.011 for d in overlap):
+                        raise ValueError('NY Fed monthly aggregation differs from FRED')
+                    rows={**old,**rows}
+                    mode, count, limit, step = 'NY Fed EFFR monthly aggregate with verified history',240,125,1
+                ordered=sorted(rows.items())[-count:]
+                if len(ordered)!=count or not all(math.isfinite(v) and v>=0 for d,v in ordered):
+                    raise ValueError('Incomplete or invalid official history')
+                for (a,_),(b,_) in zip(ordered,ordered[1:]):
+                    x,y=datetime.fromisoformat(a),datetime.fromisoformat(b)
+                    if (y.year-x.year)*12+y.month-x.month!=step:
+                        raise ValueError('Official history gap')
+                age=(datetime.now(timezone.utc).date()-datetime.fromisoformat(ordered[-1][0]).date()).days
+                if not 0<=age<=limit:
+                    raise ValueError('Official observations outside freshness limit')
+                macro_sources[symbol]=dict(mode=mode,through=ordered[-1][0])
+                out=io.StringIO()
+                writer=csv.writer(out)
+                writer.writerow(['observation_date',symbol])
+                writer.writerows(ordered)
+                print(f'Official {mode} {symbol} through {ordered[-1][0]}',flush=True)
+                return out.getvalue()
+            except (URLError,TimeoutError,ValueError,KeyError,IndexError,TypeError) as exc:
+                # Never print a BEA request URL containing its API key.
+                print(f'Official alternative unavailable for {symbol}: {type(exc).__name__}',flush=True)
+                if isinstance(exc,ValueError) and str(exc) in ('Free BEA API key not configured','BEA request failed','Unexpected BEA GDP units or period','Incomplete or invalid official history','Official history gap','Official observations outside freshness limit','NY Fed monthly aggregation differs from FRED'):
+                    print(f'Validation reason: {exc}',flush=True)
+        return cached_macro(symbol)
     def capture_response(url):
         if urlsplit(url).hostname == 'fred.stlouisfed.org':
             # Serialize FRED requests and retry transient provider errors only.
@@ -109,14 +229,14 @@ def build(folder, executable):
                     except (URLError, TimeoutError) as exc:
                         if attempt == 3 or (isinstance(exc, HTTPError) and exc.code not in (408, 429, 500, 502, 503, 504)):
                             print(f'FRED direct request failed: {exc}', flush=True)
-                            payload=cached_macro(parse_qs(urlsplit(url).query)['id'][0])
+                            payload=alternate_macro(parse_qs(urlsplit(url).query)['id'][0])
                             break
                         delay=2**(attempt+1)
                         if isinstance(exc, HTTPError):
                             retry_after=exc.headers.get('Retry-After', '') if exc.headers else ''
                             if retry_after.isdigit():
                                 if int(retry_after)>60:
-                                    payload=cached_macro(parse_qs(urlsplit(url).query)['id'][0])
+                                    payload=alternate_macro(parse_qs(urlsplit(url).query)['id'][0])
                                     break
                                 delay=max(delay,int(retry_after))
                         print(f'FRED request failed ({exc}); retrying in {delay}s', flush=True)
