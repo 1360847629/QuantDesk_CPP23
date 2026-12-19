@@ -18,8 +18,49 @@ def candles(asset):
     if asset not in ASSETS:
         raise ValueError(asset)
     url = f"https://api.exchange.coinbase.com/products/{asset}-USD/candles?granularity=60"
+    return public_get(url)
+
+
+def public_get(url):
     return json.loads(subprocess.check_output(
-        ["curl", "-q", "-fsS", "--max-time", "10", url], timeout=12))
+        ["curl", "-q", "-fsS", "--max-time", "7", "-H", "Cache-Control: no-cache", url],
+        timeout=9))
+
+
+def recent(asset, source, end):
+    start = end - 35 * 60
+    if source == "exchange":
+        def iso(t):
+            return dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        url = f"https://api.exchange.coinbase.com/products/{asset}-USD/candles"
+        rows = public_get(f"{url}?granularity=60&start={iso(start)}&end={iso(end)}")
+    else:
+        url = f"https://api.coinbase.com/api/v3/brokerage/market/products/{asset}-USD/candles"
+        payload = public_get(f"{url}?start={start}&end={end}&granularity=ONE_MINUTE")
+        rows = [(int(c["start"]), float(c["low"]), float(c["high"]), float(c["open"]),
+                 float(c["close"]), float(c["volume"])) for c in payload["candles"]]
+    return {t: v for t, v in series(rows).items() if t <= end}
+
+
+def poll(db):
+    diagnostics = {}
+    end = int(time.time()) // 60 * 60
+    for source in ("exchange", "advanced", "unbounded"):
+        try:
+            if source == "unbounded":
+                data = {a: {t: v for t, v in series(candles(a)).items() if t <= end}
+                        for a in ASSETS}
+            else:
+                data = {a: recent(a, source, end) for a in ASSETS}
+            diagnostics[source] = {a: max(data[a], default=None) for a in ASSETS}
+        except (subprocess.SubprocessError, ValueError, TypeError, KeyError, OSError,
+                OverflowError) as exc:
+            diagnostics[source] = type(exc).__name__
+            continue
+        status = process(db, data, time.time())
+        if status == "fresh":
+            return status, source, diagnostics
+    return "waiting for fresh contiguous closes", None, diagnostics
 
 
 def series(rows):
@@ -163,9 +204,12 @@ def main():
     db = ledger(args.directory / ("replay.sqlite" if replay else "paper1000.sqlite"))
     while True:
         status = "report"
-        latest = {}
+        latest, source, closes = {}, None, {}
         try:
-            if args.mode != "report":
+            if args.mode == "run":
+                status, source, closes = poll(db)
+                latest = {a: t - 60 for a, t in closes[source].items()} if source else {}
+            elif replay:
                 data = {a: series(candles(a)) for a in ASSETS}
                 latest = {a: max(v)-60 for a, v in data.items()}
                 now = time.time()
@@ -177,7 +221,7 @@ def main():
                 raise
             status = f"waiting: {error}"
         print(json.dumps(dict(heartbeat=int(time.time()), status=status,
-                              latest_bar_open=latest, reserve=RESERVE, **read(db))), flush=True)
+                              source=source, closes=closes, latest_bar_open=latest, reserve=RESERVE, **read(db))), flush=True)
         if args.mode != "run":
             break
         time.sleep(30)
