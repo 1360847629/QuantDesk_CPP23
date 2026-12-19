@@ -1,5 +1,6 @@
 """Standalone cash-only Coinbase paper ledger. No broker integration."""
 import argparse
+import v2
 import datetime as dt
 import json
 import math
@@ -138,7 +139,7 @@ class TradeStream:
             time.sleep(min(30, 2**min(attempt, 5)))
 
 
-def poll(db, stream=None):
+def poll(db, stream=None, shadow=None):
     diagnostics = {}
     end = int(time.time()) // 60 * 60
     if stream:
@@ -167,7 +168,7 @@ def poll(db, stream=None):
         if flat:
             diagnostics[source]["flat"] = flat
             continue
-        status = process(db, data, time.time())
+        status = process(db, data, time.time(), shadow=shadow)
         if status == "fresh":
             return status, source, diagnostics
     return "waiting for fresh contiguous closes", None, diagnostics
@@ -216,13 +217,16 @@ def read(db):
     return json.loads(db.execute("SELECT data FROM state WHERE id=1").fetchone()[0])
 
 
-def step(db, stamp, marks, signals):
+def step(db, stamp, marks, signals, plans=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
         s = read(db)
         if stamp <= s["stamp"]:
             return
+        previous = s["equity"]
         pos = s["positions"]
+        if plans is not None:
+            s["models"] = plans
         day = dt.datetime.fromtimestamp(stamp, dt.timezone.utc).date().isoformat()
         if day != s["day"]:
             s.update(day=day, baseline=s["equity"])
@@ -244,6 +248,8 @@ def step(db, stamp, marks, signals):
             fee = value * FEE
             realized = 0
             if buy:
+                if plans is not None:
+                    p["entered"] = stamp
                 s["cash"] -= value + fee
                 p["cost"] += value + fee
                 p["qty"] += qty
@@ -255,6 +261,9 @@ def step(db, stamp, marks, signals):
                 p["qty"] -= qty
                 if not p["qty"]:
                     del pos[a]
+                    if plans is not None:
+                        s.setdefault("last_exit",{})[a] = stamp
+            v2.record(s,a,value,realized,a not in pos)
             s["fees"] += fee
             s["realized"] += realized
             s["fills"] += 1
@@ -272,20 +281,22 @@ def step(db, stamp, marks, signals):
                 while a in pos and pos[a]["qty"] * marks[a] > 300:
                     fill(a, False, "cap", min(200, pos[a]["qty"] * marks[a] - 299))
             if not s["stop"] and a not in pos and signals[a] in ("momentum", "reversion"):
-                budget = min(200, s["cash"]) / (1 + FEE)
+                limit = plans[a]["budget"] if plans is not None else 200
+                budget = min(200, limit, s["cash"]) / (1 + FEE)
                 if budget > 0:
                     fill(a, True, signals[a], budget)
         if s["stop"]:
             for a in list(pos):
                 while a in pos:
                     fill(a, False, s["stop"], 200)
+        v2.observe(s,previous,stamp)
         s.update(stamp=stamp, marks=marks, signals=signals,
                  pnl=s["equity"] - START, daily=s["equity"] - s["baseline"],
                  unrealized=s["equity"] - START - s["realized"])
         db.execute("UPDATE state SET data=? WHERE id=1", (json.dumps(s),))
 
 
-def process(db, data, now, replay=False):
+def process(db, data, now, replay=False, shadow=None):
     # Use the previous 21 completed bars to decide, then fill at the next close.
     common = sorted(set.intersection(*(set(data[a]) for a in ASSETS)))
     closed = [t for t in common if t <= now]
@@ -300,7 +311,20 @@ def process(db, data, now, replay=False):
         positions = read(db)["positions"]
         signals = {a: signal([data[a][k] for k in window],
                              positions.get(a, {}).get("strategy")) for a in ASSETS}
-        step(db, t, {a: data[a][t] for a in ASSETS}, signals)
+        marks = {a: data[a][t] for a in ASSETS}
+        step(db, t, marks, signals)
+        if shadow is not None:
+            try:
+                state = read(shadow)
+                cost = ((1+SLIP)*(1+FEE))/((1-SLIP)*(1-FEE))-1
+                decisions = {a: v2.decide([data[a][k] for k in window],state,a,t,cost)
+                             for a in ASSETS}
+                step(shadow,t,marks,{a:d[0] for a,d in decisions.items()},
+                     {a:d[1] for a,d in decisions.items()})
+            except Exception as error:
+                if replay:
+                    raise
+                print(json.dumps(dict(v2_error=str(error))),flush=True)
     return "replayed" if replay else "fresh"
 
 
@@ -312,6 +336,14 @@ def main():
     args.directory.mkdir(parents=True, exist_ok=True)
     replay = args.mode == "replay"
     db = ledger(args.directory / ("replay.sqlite" if replay else "paper1000.sqlite"))
+    shadow = ledger(args.directory / ("replay-v2.sqlite" if replay else "paper-v2.sqlite"))
+    with shadow:
+        shadow.execute("CREATE TABLE IF NOT EXISTS comparison(start INTEGER, equity REAL, fees REAL, fills INTEGER)")
+        baseline = read(db)
+        if not shadow.execute("SELECT 1 FROM comparison").fetchone():
+            shadow.execute("INSERT INTO comparison VALUES(?,?,?,?)",
+                           (baseline["stamp"],baseline["equity"],baseline["fees"],baseline["fills"]))
+        start,equity,fees,fills = shadow.execute("SELECT * FROM comparison").fetchone()
     if args.mode == "run":
         stream = TradeStream()
         threading.Thread(target=stream.run, daemon=True).start()
@@ -320,7 +352,7 @@ def main():
         latest, source, closes = {}, None, {}
         try:
             if args.mode == "run":
-                status, source, closes = poll(db, stream)
+                status, source, closes = poll(db, stream, shadow)
                 latest = {a: t - 60 for a, t in closes[source].items()} if source else {}
             elif replay:
                 data = {a: series(candles(a)) for a in ASSETS}
@@ -328,12 +360,18 @@ def main():
                 now = time.time()
                 if replay:  # The newest returned candle may still be partial.
                     now = min(now, min(latest.values()))
-                status = process(db, data, now, replay)
+                status = process(db, data, now, replay, shadow)
         except (subprocess.SubprocessError, ValueError, TypeError, OSError) as error:
             if replay:
                 raise
             status = f"waiting: {error}"
-        print(json.dumps(dict(heartbeat=int(time.time()), status=status,
+        first,second = read(db),read(shadow)
+        print(json.dumps(dict(version="V2",comparison_start=start,
+                              v1_change=first["equity"]-equity,v1_fees=first["fees"]-fees,
+                              v1_fills=first["fills"]-fills,v1_metrics=v2.metrics(first),
+                              v2_metrics=v2.metrics(second),aligned=first["stamp"]==second["stamp"],
+                              **{k:v for k,v in second.items() if k!="stats"})),flush=True)
+        print(json.dumps(dict(version="V1",heartbeat=int(time.time()), status=status,
                               source=source, closes=closes, latest_bar_open=latest, reserve=RESERVE, **read(db))), flush=True)
         if args.mode != "run":
             break
