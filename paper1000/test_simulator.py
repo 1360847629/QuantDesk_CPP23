@@ -84,3 +84,44 @@ class Tests(unittest.TestCase):
             self.assertEqual(diagnostics['exchange']['flat'],['BTC','ETH'])
             self.assertFalse(m.traded_closes([[0,100,100,100,100,0]],60))
             self.assertEqual(m.read(self.db)['stamp'],0)
+
+    def test_ws_live_and_reconnect(self):
+        from unittest.mock import patch
+        stream = m.TradeStream()
+        stream.reset('exchange', 1)
+        for t in range(59,1440,60):
+            for a in m.ASSETS:
+                stream.accept(dict(product_id=a+'-USD', price=100+t/10000, size='1',
+                    time=m.dt.datetime.fromtimestamp(t,m.dt.timezone.utc).isoformat()), t)
+        with patch.object(m.time,'time',return_value=1385):
+            self.assertEqual(m.poll(self.db,stream)[:2],('fresh','websocket'))
+        self.assertEqual(m.read(self.db)['stamp'],1380)
+        self.assertNotIn(60,stream.bars['BTC'])
+        self.assertIsNone(stream.snapshot(1500)[1])
+        stream.reset('advanced',1500)
+        self.assertFalse(stream.bars['BTC'])
+        self.assertIsNone(stream.snapshot(1501)[1])
+
+    def test_socket_messages(self):
+        from unittest.mock import Mock, patch
+        for advanced in (False,True):
+            stream = m.TradeStream()
+            ws = Mock()
+            trade = dict(type='match',product_id='BTC-USD',price='105',size='1',
+                         time='1970-01-01T00:02:01Z')
+            stream.accept(trade,200)
+            self.assertFalse(stream.last)
+            body = dict(channel='market_trades',events=[dict(trades=[trade])]) if advanced else trade
+            ws.recv.side_effect = [m.json.dumps(body),TimeoutError()]
+            with patch.object(m.time,'time',side_effect=[61,121]), self.assertRaises(TimeoutError):
+                stream.session(ws,advanced)
+            self.assertEqual(stream.bars['BTC'],{180:105})
+
+    def test_socket_failover(self):
+        from unittest.mock import patch
+        stream = m.TradeStream()
+        with patch('websockets.sync.client.connect',side_effect=[OSError('offline'),KeyboardInterrupt()]) as dial, patch.object(m.time,'sleep'), patch('builtins.print'):
+            with self.assertRaises(KeyboardInterrupt):
+                stream.run()
+        self.assertIn('ws-feed.exchange',dial.call_args_list[0].args[0])
+        self.assertIn('advanced-trade-ws',dial.call_args_list[1].args[0])
