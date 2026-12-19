@@ -107,7 +107,7 @@ def build(folder, executable):
             try:
                 year = datetime.now(timezone.utc).year
                 rows = {}
-                for start in (year-20, year-10, year):
+                for start in (year-21, year-11, year-1):
                     end = min(start+9, year)
                     url = ('https://api.bls.gov/publicAPI/v2/timeseries/data/'+ids[symbol]
                            +f'?startyear={start}&endyear={end}')
@@ -131,11 +131,11 @@ def build(folder, executable):
                 for (a,_),(b,_) in zip(ordered,ordered[1:]):
                     x,y = datetime.fromisoformat(a),datetime.fromisoformat(b)
                     if (y.year-x.year)*12+y.month-x.month != 1:
-                        raise ValueError('BLS monthly history gap')
+                        print(f'BLS missing observation between {a} and {b}; no interpolation', flush=True)
                 age = (datetime.now(timezone.utc).date()-datetime.fromisoformat(ordered[-1][0]).date()).days
                 if not 0 <= age <= 125:
                     raise ValueError('BLS observations outside freshness limit')
-                macro_sources[symbol] = dict(mode='BLS direct', through=ordered[-1][0], series=ids[symbol])
+                macro_sources[symbol] = dict(mode='BLS direct (missing observations omitted)', through=ordered[-1][0], series=ids[symbol])
                 out = io.StringIO()
                 writer = csv.writer(out)
                 writer.writerow(['observation_date',symbol])
