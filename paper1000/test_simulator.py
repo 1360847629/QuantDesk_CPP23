@@ -56,3 +56,20 @@ class Tests(unittest.TestCase):
         m.process(self.db,data,1321)
         self.assertEqual(m.read(self.db)["fills"],1)
         self.assertAlmostEqual(self.db.execute("select price from trades").fetchone()[0],100.05)
+
+    def test_advanced_fallback(self):
+        from unittest.mock import patch
+        def feed(url):
+            if 'exchange.coinbase' in url:
+                return [[60,1,1,1,1,1]]
+            return {'candles':[dict(start=str(t), low='99', high='101', open='100',
+                                    close='100', volume='1') for t in range(0,1380,60)]}
+        with patch.object(m.time,'time',return_value=1321), patch.object(m,'public_get',feed):
+            self.assertEqual(m.poll(self.db)[:2], ('fresh','advanced'))
+            self.assertEqual(m.read(self.db)['stamp'],1320)
+
+    def test_failed_sources(self):
+        from unittest.mock import patch
+        with patch.object(m,'public_get',side_effect=[OSError(),{},[],[]]):
+            self.assertIsNone(m.poll(self.db)[1])
+            self.assertEqual(m.read(self.db)['stamp'],0)
