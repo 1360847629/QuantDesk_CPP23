@@ -96,6 +96,51 @@ def build(folder, executable):
         writer.writerow(['observation_date',symbol])
         writer.writerows(rows)
         return out.getvalue()
+    def alternate_macro(symbol):
+        # BLS publishes the same seasonally adjusted series underlying FRED.
+        ids = {'CPIAUCSL':'CUSR0000SA0', 'UNRATE':'LNS14000000'}
+        if symbol in ids:
+            try:
+                year = datetime.now(timezone.utc).year
+                rows = {}
+                for start in (year-20, year-10, year):
+                    end = min(start+9, year)
+                    url = ('https://api.bls.gov/publicAPI/v2/timeseries/data/'+ids[symbol]
+                           +f'?startyear={start}&endyear={end}')
+                    result = json.loads(read(url))
+                    if result['status'] != 'REQUEST_SUCCEEDED':
+                        raise ValueError('BLS request not successful')
+                    series = result['Results']['series'][0]
+                    if series['seriesID'] != ids[symbol]:
+                        raise ValueError('Unexpected BLS series')
+                    for item in series['data']:
+                        month = int(item['period'][1:])
+                        if 1 <= month <= 12 and item['value'] not in ('-', '.'):
+                            date = f"{int(item['year']):04d}-{month:02d}-01"
+                            value = float(item['value'])
+                            if not math.isfinite(value) or value < 0:
+                                raise ValueError('Invalid BLS observation')
+                            rows[date] = value
+                ordered = sorted(rows.items())[-240:]
+                if len(ordered) != 240:
+                    raise ValueError('Incomplete BLS history')
+                for (a,_),(b,_) in zip(ordered,ordered[1:]):
+                    x,y = datetime.fromisoformat(a),datetime.fromisoformat(b)
+                    if (y.year-x.year)*12+y.month-x.month != 1:
+                        raise ValueError('BLS monthly history gap')
+                age = (datetime.now(timezone.utc).date()-datetime.fromisoformat(ordered[-1][0]).date()).days
+                if not 0 <= age <= 125:
+                    raise ValueError('BLS observations outside freshness limit')
+                macro_sources[symbol] = dict(mode='BLS direct', through=ordered[-1][0], series=ids[symbol])
+                out = io.StringIO()
+                writer = csv.writer(out)
+                writer.writerow(['observation_date',symbol])
+                writer.writerows(ordered)
+                print(f'Official BLS {symbol} through {ordered[-1][0]}', flush=True)
+                return out.getvalue()
+            except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
+                print(f'BLS alternative unavailable for {symbol}: {exc}', flush=True)
+        return cached_macro(symbol)
     def capture_response(url):
         if urlsplit(url).hostname == 'fred.stlouisfed.org':
             # Serialize FRED requests and retry transient provider errors only.
@@ -109,14 +154,14 @@ def build(folder, executable):
                     except (URLError, TimeoutError) as exc:
                         if attempt == 3 or (isinstance(exc, HTTPError) and exc.code not in (408, 429, 500, 502, 503, 504)):
                             print(f'FRED direct request failed: {exc}', flush=True)
-                            payload=cached_macro(parse_qs(urlsplit(url).query)['id'][0])
+                            payload=alternate_macro(parse_qs(urlsplit(url).query)['id'][0])
                             break
                         delay=2**(attempt+1)
                         if isinstance(exc, HTTPError):
                             retry_after=exc.headers.get('Retry-After', '') if exc.headers else ''
                             if retry_after.isdigit():
                                 if int(retry_after)>60:
-                                    payload=cached_macro(parse_qs(urlsplit(url).query)['id'][0])
+                                    payload=alternate_macro(parse_qs(urlsplit(url).query)['id'][0])
                                     break
                                 delay=max(delay,int(retry_after))
                         print(f'FRED request failed ({exc}); retrying in {delay}s', flush=True)
