@@ -158,36 +158,41 @@ def build(folder, executable):
                         raise ValueError('BEA request failed') from None
                     rows = {}
                     for item in result['BEAAPI']['Results']['Data']:
-                        if item['LineNumber'] != '1' or item['SeriesCode'] != 'A191RC':
+                        if str(item['LineNumber']) != '1' or item['SeriesCode'] != 'A191RC':
                             continue
                         period = re.fullmatch(r'(\d{4})Q([1-4])',item['TimePeriod'])
-                        if not period or item['CL_UNIT'] != 'Level' or str(item['UNIT_MULT']) != '9':
+                        if not period or str(item['UNIT_MULT']) not in ('6','9'):
                             raise ValueError('Unexpected BEA GDP units or period')
                         y,q = map(int,period.groups())
-                        rows[f'{y:04d}-{3*q-2:02d}-01'] = float(item['DataValue'].replace(',',''))
+                        rows[f'{y:04d}-{3*q-2:02d}-01'] = float(item['DataValue'].replace(',','')) * 10**(int(item['UNIT_MULT'])-9)
                     mode, count, limit, step = 'BEA direct',80,245,3
                 else:
-                    class Table(HTMLParser):
-                        def __init__(self):
-                            super().__init__()
-                            self.rows=[]; self.row=None; self.cell=None
-                        def handle_starttag(self,tag,attrs):
-                            if tag=='tr': self.row=[]
-                            if tag in ('td','th') and self.row is not None: self.cell=[]
-                        def handle_data(self,data):
-                            if self.cell is not None: self.cell.append(data)
-                        def handle_endtag(self,tag):
-                            if tag in ('td','th') and self.cell is not None:
-                                self.row.append(''.join(self.cell).strip()); self.cell=None
-                            if tag=='tr' and self.row is not None:
-                                self.rows.append(self.row); self.row=None
-                    parser=Table()
-                    parser.feed(read('https://www.federalreserve.gov/datadownload/Preview.aspx?pi=400&preview=H15%2FH15%2FRIFSPFF_N.M&rel=h15'))
-                    rows={}
-                    for row in parser.rows:
-                        if len(row)==3 and row[0]=='H15/H15/RIFSPFF_N.M' and re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])',row[1]):
-                            rows[row[1]+'-01']=float(row[2])
-                    mode, count, limit, step = 'Federal Reserve H.15 direct',240,125,1
+                    # Official NY Fed daily effective rate; monthly arithmetic
+                    # average of published business-day observations, as in H.15.
+                    # Keep this distinct from the historical FRED series until
+                    # overlapping monthly values have been validated.
+                    from collections import defaultdict
+                    daily=defaultdict(dict)
+                    year=datetime.now(timezone.utc).year
+                    for y in range(year-21,year+1):
+                        url=('https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json'
+                             +f'?startDate={y}-01-01&endDate={y}-12-31&type=rate')
+                        for item in json.loads(read(url))['refRates']:
+                            d=item['effectiveDate']
+                            if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',d):
+                                raise ValueError('Unexpected NY Fed date')
+                            daily[d[:7]+'-01'][d]=float(item['percentRate'])
+                    current=datetime.now(timezone.utc).strftime('%Y-%m-01')
+                    rows={d:round(statistics.fmean(v.values()),2) for d,v in daily.items()
+                          if d<current and len(v)>=15}
+                    # Require agreement with published FRED history before using
+                    # a derived monthly series; NY Fed coverage may be shorter.
+                    old={d:float(v) for d,v in list(csv.reader(io.StringIO(cached_macro(symbol))))[1:]}
+                    overlap=sorted(rows.keys() & old.keys())[-24:]
+                    if len(overlap)<12 or any(abs(rows[d]-old[d])>0.011 for d in overlap):
+                        raise ValueError('NY Fed monthly aggregation differs from FRED')
+                    rows={**old,**rows}
+                    mode, count, limit, step = 'NY Fed EFFR monthly aggregate with verified history',240,125,1
                 ordered=sorted(rows.items())[-count:]
                 if len(ordered)!=count or not all(math.isfinite(v) and v>=0 for d,v in ordered):
                     raise ValueError('Incomplete or invalid official history')
@@ -208,6 +213,8 @@ def build(folder, executable):
             except (URLError,TimeoutError,ValueError,KeyError,IndexError,TypeError) as exc:
                 # Never print a BEA request URL containing its API key.
                 print(f'Official alternative unavailable for {symbol}: {type(exc).__name__}',flush=True)
+                if isinstance(exc,ValueError) and str(exc) in ('Free BEA API key not configured','BEA request failed','Unexpected BEA GDP units or period','Incomplete or invalid official history','Official history gap','Official observations outside freshness limit','NY Fed monthly aggregation differs from FRED'):
+                    print(f'Validation reason: {exc}',flush=True)
         return cached_macro(symbol)
     def capture_response(url):
         if urlsplit(url).hostname == 'fred.stlouisfed.org':
