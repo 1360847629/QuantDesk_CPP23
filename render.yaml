@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: quantdesk-analytics
+    runtime: docker
+    dockerfilePath: ./Dockerfile.cloud
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: false
