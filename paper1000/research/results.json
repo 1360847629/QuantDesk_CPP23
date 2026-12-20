@@ -1,0 +1,218 @@
+{
+  "full": {
+    "first": 1797676620,
+    "last": 1797696240,
+    "minutes": 328,
+    "results": {
+      "V1": {
+        "pnl": -17.687136967991364,
+        "fees": 12.382753209829081,
+        "fills": 65,
+        "open_positions": [
+          "BTC",
+          "ETH"
+        ],
+        "stop": "",
+        "observations": 327,
+        "drawdown_pct": 1.7818912588908442,
+        "sharpe": -0.27688263512994954,
+        "sortino": -0.29353411896245024,
+        "turnover": 12.382753209829092,
+        "closed": 30,
+        "win_rate": 0.03333333333333333,
+        "profit_factor": 0.013160826961476395
+      },
+      "V2": {
+        "pnl": -1.35844876172132,
+        "fees": 0.7350337250871023,
+        "fills": 4,
+        "open_positions": [],
+        "stop": "",
+        "observations": 327,
+        "drawdown_pct": 0.13584487617213092,
+        "sharpe": -0.10874947568335205,
+        "sortino": -0.10813027532208445,
+        "turnover": 0.7350337250871023,
+        "closed": 2,
+        "win_rate": 0.0,
+        "profit_factor": 0.0
+      },
+      "V3": {
+        "pnl": -0.8390169614723391,
+        "fees": 0.2991604431820094,
+        "fills": 2,
+        "open_positions": [],
+        "stop": "",
+        "observations": 327,
+        "drawdown_pct": 0.08390169614723719,
+        "sharpe": -0.09598074901586745,
+        "sortino": -0.09554167840886636,
+        "turnover": 0.2991604431820094,
+        "closed": 1,
+        "win_rate": 0.0,
+        "profit_factor": 0.0
+      }
+    }
+  },
+  "double_cost": {
+    "first": 1797676620,
+    "last": 1797696240,
+    "minutes": 328,
+    "results": {
+      "V1": {
+        "pnl": -21.10345077772604,
+        "fees": 14.357766115705898,
+        "fills": 37,
+        "open_positions": [],
+        "stop": "daily",
+        "observations": 327,
+        "drawdown_pct": 2.110345077772602,
+        "sharpe": -0.25697533831437014,
+        "sortino": -0.25716727585208066,
+        "turnover": 7.178883057852952,
+        "closed": 18,
+        "win_rate": 0.0,
+        "profit_factor": 0.0
+      },
+      "V2": {
+        "pnl": 0,
+        "fees": 0,
+        "fills": 0,
+        "open_positions": [],
+        "stop": "",
+        "observations": 327,
+        "drawdown_pct": 0,
+        "sharpe": null,
+        "sortino": null,
+        "turnover": 0.0,
+        "closed": 0,
+        "win_rate": null,
+        "profit_factor": null
+      },
+      "V3": {
+        "pnl": 0,
+        "fees": 0,
+        "fills": 0,
+        "open_positions": [],
+        "stop": "",
+        "observations": 327,
+        "drawdown_pct": 0,
+        "sharpe": null,
+        "sortino": null,
+        "turnover": 0.0,
+        "closed": 0,
+        "win_rate": null,
+        "profit_factor": null
+      }
+    }
+  },
+  "block_3": {
+    "first": 1797685800,
+    "last": 1797690960,
+    "minutes": 87,
+    "results": {
+      "V1": {
+        "pnl": -4.916571774267709,
+        "fees": 3.395060979626525,
+        "fills": 17,
+        "open_positions": [
+          "BTC"
+        ],
+        "stop": "",
+        "observations": 86,
+        "drawdown_pct": 0.5076536937958731,
+        "sharpe": -0.2464919483202279,
+        "sortino": -0.2575457645119101,
+        "turnover": 3.395060979626525,
+        "closed": 8,
+        "win_rate": 0.0,
+        "profit_factor": 0.0
+      },
+      "V2": {
+        "pnl": -1.105986649178476,
+        "fees": 0.3988933062574786,
+        "fills": 2,
+        "open_positions": [],
+        "stop": "",
+        "observations": 86,
+        "drawdown_pct": 0.1105986649178492,
+        "sharpe": -0.1873462049675227,
+        "sortino": -0.18417821753338892,
+        "turnover": 0.3988933062574786,
+        "closed": 1,
+        "win_rate": 0.0,
+        "profit_factor": 0.0
+      },
+      "V3": {
+        "pnl": -0.8390169614723391,
+        "fees": 0.2991604431820094,
+        "fills": 2,
+        "open_positions": [],
+        "stop": "",
+        "observations": 86,
+        "drawdown_pct": 0.08390169614723719,
+        "sharpe": -0.1896217985605109,
+        "sortino": -0.1863019999646398,
+        "turnover": 0.2991604431820094,
+        "closed": 1,
+        "win_rate": 0.0,
+        "profit_factor": 0.0
+      }
+    }
+  },
+  "block_4": {
+    "first": 1797691020,
+    "last": 1797696240,
+    "minutes": 88,
+    "results": {
+      "V1": {
+        "pnl": -5.478764848436185,
+        "fees": 3.594965002532549,
+        "fills": 19,
+        "open_positions": [
+          "BTC",
+          "ETH"
+        ],
+        "stop": "",
+        "observations": 87,
+        "drawdown_pct": 0.5610540469353276,
+        "sharpe": -0.3792827202557857,
+        "sortino": -0.3887421669684425,
+        "turnover": 3.59496500253255,
+        "closed": 8,
+        "win_rate": 0.0,
+        "profit_factor": 0.0
+      },
+      "V2": {
+        "pnl": 0,
+        "fees": 0,
+        "fills": 0,
+        "open_positions": [],
+        "stop": "",
+        "observations": 87,
+        "drawdown_pct": 0,
+        "sharpe": null,
+        "sortino": null,
+        "turnover": 0.0,
+        "closed": 0,
+        "win_rate": null,
+        "profit_factor": null
+      },
+      "V3": {
+        "pnl": 0,
+        "fees": 0,
+        "fills": 0,
+        "open_positions": [],
+        "stop": "",
+        "observations": 87,
+        "drawdown_pct": 0,
+        "sharpe": null,
+        "sortino": null,
+        "turnover": 0.0,
+        "closed": 0,
+        "win_rate": null,
+        "profit_factor": null
+      }
+    }
+  }
+}
