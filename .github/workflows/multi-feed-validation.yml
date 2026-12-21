@@ -16,3 +16,5 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libboost-system-dev libssl-dev
       - run: g++ -std=c++23 -O2 -Wall -Wextra multi_feed/native_ws.cpp -o /tmp/qd-ws -DBOOST_ERROR_CODE_HEADER_ONLY -lssl -lcrypto -pthread
       - run: g++ -std=c++23 -O2 -Wall -Wextra -Werror multi_feed/bench.cpp -o /tmp/qd-bench -pthread && /tmp/qd-bench
+      - run: python3 -m unittest discover -s multi_feed -p 'test_*.py'
+      - run: python3 -m py_compile multi_feed/coinbase_book.py multi_feed/kraken_book.py multi_feed/binance_book.py
