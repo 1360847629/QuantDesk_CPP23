@@ -26,3 +26,5 @@ jobs:
         run: |
           timeout 25s python3 multi_feed/pipeline.py /tmp/qd-ws > /tmp/quotes.jsonl || test "$?" -eq 124
           python3 -c 'import json,collections; rows=[json.loads(x) for x in open("/tmp/quotes.jsonl")]; counts=collections.Counter(r["quote"]["venue"] for r in rows); print("Normalized quotes:",dict(counts)); print("Cross-venue comparisons:",sum(r["cross_venue"] is not None for r in rows)); assert all(counts[v]>0 for v in ("COINBASE","KRAKEN","BINANCEUS"))'
+      - name: Benchmark inter-thread queue transfer
+        run: g++ -std=c++23 -O2 -Wall -Wextra -Werror multi_feed/thread_bench.cpp -o /tmp/qd-thread-bench -pthread && /tmp/qd-thread-bench
