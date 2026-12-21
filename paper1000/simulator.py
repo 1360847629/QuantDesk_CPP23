@@ -312,7 +312,10 @@ def process(db, data, now, replay=False, shadow=None):
         signals = {a: signal([data[a][k] for k in window],
                              positions.get(a, {}).get("strategy")) for a in ASSETS}
         marks = {a: data[a][t] for a in ASSETS}
-        step(db, t, marks, signals)
+        # V1 is retired in live paper trading; preserve its ledger unchanged.
+        # Historical replay remains available for research only.
+        if replay:
+            step(db, t, marks, signals)
         if shadow is not None:
             try:
                 state = read(shadow)
@@ -371,7 +374,7 @@ def main():
                               v1_fills=first["fills"]-fills,v1_metrics=v2.metrics(first),
                               v2_metrics=v2.metrics(second),aligned=first["stamp"]==second["stamp"],
                               **{k:v for k,v in second.items() if k!="stats"})),flush=True)
-        print(json.dumps(dict(version="V1",heartbeat=int(time.time()), status=status,
+        print(json.dumps(dict(version="V1",heartbeat=int(time.time()), status=status if replay else "retired",
                               source=source, closes=closes, latest_bar_open=latest, reserve=RESERVE, **read(db))), flush=True)
         if args.mode != "run":
             break
