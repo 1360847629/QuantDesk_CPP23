@@ -139,7 +139,7 @@ class TradeStream:
             time.sleep(min(30, 2**min(attempt, 5)))
 
 
-def poll(db, stream=None, shadow=None):
+def poll(db, stream=None, shadow=None, retire_v1=False):
     diagnostics = {}
     end = int(time.time()) // 60 * 60
     if stream:
@@ -168,7 +168,7 @@ def poll(db, stream=None, shadow=None):
         if flat:
             diagnostics[source]["flat"] = flat
             continue
-        status = process(db, data, time.time(), shadow=shadow)
+        status = process(db, data, time.time(), shadow=shadow, retire_v1=retire_v1)
         if status == "fresh":
             return status, source, diagnostics
     return "waiting for fresh contiguous closes", None, diagnostics
@@ -296,7 +296,7 @@ def step(db, stamp, marks, signals, plans=None):
         db.execute("UPDATE state SET data=? WHERE id=1", (json.dumps(s),))
 
 
-def process(db, data, now, replay=False, shadow=None):
+def process(db, data, now, replay=False, shadow=None, retire_v1=False):
     # Use the previous 21 completed bars to decide, then fill at the next close.
     common = sorted(set.intersection(*(set(data[a]) for a in ASSETS)))
     closed = [t for t in common if t <= now]
@@ -314,7 +314,7 @@ def process(db, data, now, replay=False, shadow=None):
         marks = {a: data[a][t] for a in ASSETS}
         # V1 is retired in live paper trading; preserve its ledger unchanged.
         # Historical replay remains available for research only.
-        if replay:
+        if not retire_v1:
             step(db, t, marks, signals)
         if shadow is not None:
             try:
@@ -355,7 +355,7 @@ def main():
         latest, source, closes = {}, None, {}
         try:
             if args.mode == "run":
-                status, source, closes = poll(db, stream, shadow)
+                status, source, closes = poll(db, stream, shadow, retire_v1=True)
                 latest = {a: t - 60 for a, t in closes[source].items()} if source else {}
             elif replay:
                 data = {a: series(candles(a)) for a in ASSETS}
