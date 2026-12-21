@@ -217,7 +217,7 @@ def read(db):
     return json.loads(db.execute("SELECT data FROM state WHERE id=1").fetchone()[0])
 
 
-def step(db, stamp, marks, signals, plans=None, shared_offset=0, loss_limit=50):
+def step(db, stamp, marks, signals, plans=None, shared_offset=0, loss_limit=50, order_limit=200):
     with db:
         db.execute("BEGIN IMMEDIATE")
         s = read(db)
@@ -276,19 +276,19 @@ def step(db, stamp, marks, signals, plans=None, shared_offset=0, loss_limit=50):
         for a in ASSETS:
             if a in pos and signals[a] == "sell":
                 while a in pos:
-                    fill(a, False, "exit", 200)
+                    fill(a, False, "exit", order_limit)
             if a in pos and pos[a]["qty"] * marks[a] > 300:
                 while a in pos and pos[a]["qty"] * marks[a] > 300:
-                    fill(a, False, "cap", min(200, pos[a]["qty"] * marks[a] - 299))
+                    fill(a, False, "cap", min(order_limit, pos[a]["qty"] * marks[a] - 299))
             if not s["stop"] and a not in pos and signals[a] in ("momentum", "reversion"):
-                limit = plans[a]["budget"] if plans is not None else 200
-                budget = min(200, limit, s["cash"], max(0, s["cash"] + shared_offset)) / (1 + FEE)
+                limit = plans[a]["budget"] if plans is not None else order_limit
+                budget = min(order_limit, limit, s["cash"], max(0, s["cash"] + shared_offset)) / (1 + FEE)
                 if budget > 0:
                     fill(a, True, signals[a], budget)
         if s["stop"]:
             for a in list(pos):
                 while a in pos:
-                    fill(a, False, s["stop"], 200)
+                    fill(a, False, s["stop"], order_limit)
         v2.observe(s,previous,stamp)
         s.update(stamp=stamp, marks=marks, signals=signals,
                  pnl=s["equity"] - START, daily=s["equity"] - s["baseline"],
@@ -332,7 +332,8 @@ def process(db, data, now, replay=False, shadow=None, retire_v1=False):
                     offset = retired["equity"] - START
                 step(shadow,t,marks,{a:d[0] for a,d in decisions.items()},
                      {a:d[1] for a,d in decisions.items()},
-                     shared_offset=offset, loss_limit=25 if retire_v1 else 50)
+                     shared_offset=offset, loss_limit=25 if retire_v1 else 50,
+                      order_limit=25 if retire_v1 else 200)
             except Exception as error:
                 if replay:
                     raise
@@ -384,6 +385,7 @@ def main():
                               shared_capital=START, shared_cash=first["equity"]-START+second["cash"],
                               shared_equity=first["equity"]-START+second["equity"],
                               individual_loss_limit=25 if not replay else 50,
+                               maximum_order_size=25 if not replay else 200,
                               v2_metrics=v2.metrics(second),aligned=first["stamp"]==second["stamp"],
                               **{k:v for k,v in second.items() if k!="stats"})),flush=True)
         print(json.dumps(dict(version="V1",heartbeat=int(time.time()), status=status if replay else "retired",
