@@ -14,7 +14,7 @@ def decide(prices, state, asset, t, cost):
     history, last = prices[:-1], prices[-1]
     center = mean(history)
     vol = v2.forecast(prices)
-    plan = {"budget": min(150, state["equity"]*.15, .15/max(vol,1e-9))}
+    plan = {"budget": max(0, min(150, state["equity"]*.15, .15/max(vol,1e-9), state.get("cash", state["equity"]))) }
     position = state["positions"].get(asset)
     if position:
         # Risk and time exits take priority over the target.
@@ -34,11 +34,14 @@ def decide(prices, state, asset, t, cost):
     # Require a rebound after a dip or a second close above the breakout.
     # Movement is a screening condition only, never a predicted return.
     previous = history[-1]
+    path = sum(abs(b-a) for a,b in zip(history[:-1],history[1:-1]))
+    efficiency = abs(history[-2]-history[0])/path if path else 0
+    downtrend = efficiency >= .32 and history[-2] < history[0]
     threshold = max(cost*1.25, 2*vol)
-    if (previous < center-2*pstdev(history) and previous < last
+    if (not downtrend and previous < center-2*pstdev(history) and previous < last
             and center/last-1 > threshold and last/previous-1 >= .5*vol):
         return "reversion", plan
-    if (last > previous > max(history[:-1]) and
+    if (efficiency >= .32 and last > previous > max(history[:-1]) and
             last/prices[-16]-1 > threshold and
             mean(history[-5:]) > mean(history[-15:]) and
             last/previous-1 <= max(2*vol,.001)):
