@@ -1,5 +1,8 @@
 """Standalone cash-only Coinbase paper ledger. No broker integration."""
 import argparse
+import os
+import urllib.request
+import urllib.error
 import v2
 import datetime as dt
 import json
@@ -341,6 +344,31 @@ def process(db, data, now, replay=False, shadow=None, retire_v1=False):
     return "replayed" if replay else "fresh"
 
 
+def stock_data_probe():
+    """Read-only Alpaca IEX feed check; never submits broker orders."""
+    key = os.environ.get("APCA_API_KEY_ID")
+    secret = os.environ.get("APCA_API_SECRET_KEY")
+    if not key or not secret:
+        return {"status": "credentials_missing"}
+    symbols = "AAPL,NVDA,MSFT,TSLA,AMZN,AMD"
+    url = "https://data.alpaca.markets/v2/stocks/quotes/latest?feed=iex&symbols=" + symbols
+    try:
+        req = urllib.request.Request(url, headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret})
+        with urllib.request.urlopen(req, timeout=8) as response:
+            quotes = json.load(response).get("quotes", {})
+        now = dt.datetime.now(dt.timezone.utc)
+        fresh = []
+        for symbol, quote in quotes.items():
+            stamp = dt.datetime.fromisoformat(quote["t"].replace("Z", "+00:00"))
+            if -2 <= (now-stamp).total_seconds() <= 120 and 0 < quote["bp"] <= quote["ap"]:
+                fresh.append(symbol)
+        return {"status": "fresh" if len(fresh)==6 else "partial_or_stale", "fresh_symbols": sorted(fresh), "feed": "iex"}
+    except urllib.error.HTTPError as error:
+        return {"status": "http_error", "code": error.code}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"status": "unavailable"}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["run", "replay", "report"])
@@ -392,6 +420,7 @@ def main():
                               source=source, closes=closes, latest_bar_open=latest, reserve=RESERVE, **read(db))), flush=True)
         if args.mode != "run":
             break
+        print(json.dumps(dict(version="stock-data-probe", **stock_data_probe())), flush=True)
         time.sleep(30)
 
 
