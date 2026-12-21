@@ -4,6 +4,7 @@ import os
 import queue
 import subprocess
 import threading
+import time
 from decimal import Decimal
 from normalize import quote, CrossVenue, alpaca_quotes
 from coinbase_book import Books
@@ -20,9 +21,9 @@ def main(binary):
         try:
             for line in p.stdout:
                 if stop.is_set(): break
-                events.put((venue,line.strip()))
+                events.put((venue,line.strip(),time.monotonic_ns()))
         finally:
-            events.put((venue,"RESET "+venue))
+            events.put((venue,"RESET "+venue,time.monotonic_ns()))
     cb,kb,bb=Books(),KrakenBooks(),{}
     cross=CrossVenue()
     names={"coinbase":"COINBASE","kraken":"KRAKEN","binanceus":"BINANCEUS","alpaca":"ALPACA_IEX"}
@@ -32,7 +33,7 @@ def main(binary):
             processes.append(p)
             threading.Thread(target=reader,args=(venue,p),daemon=True).start()
         while True:
-            venue,line=events.get()
+            venue,line,received_ns=events.get()
             try:
                 prefix,payload=line.split(" ",1)
                 if prefix=="RESET":
@@ -65,7 +66,7 @@ def main(binary):
                     q=r if "received" in r else quote(r["venue"],r["symbol"],r["bid"],r["ask"],r["bid_size"],r["ask_size"])
                     cross.update(q)
                     spread=cross.spread(q["symbol"])
-                    print(json.dumps({"quote":q,"cross_venue":spread},default=str),flush=True)
+                    print(json.dumps({"quote":q,"cross_venue":spread,"local_processing_ns":time.monotonic_ns()-received_ns},default=str),flush=True)
             except (ValueError,KeyError,TypeError,ArithmeticError,OSError):
                 cross.reset(names[venue])
                 if venue=="coinbase":cb.reset()
