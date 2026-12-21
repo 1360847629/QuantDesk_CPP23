@@ -332,7 +332,7 @@ def process(db, data, now, replay=False, shadow=None, retire_v1=False):
                     offset = retired["equity"] - START
                 step(shadow,t,marks,{a:d[0] for a,d in decisions.items()},
                      {a:d[1] for a,d in decisions.items()},
-                     shared_offset=offset, loss_limit=30 if retire_v1 else 50)
+                     shared_offset=offset, loss_limit=25 if retire_v1 else 50)
             except Exception as error:
                 if replay:
                     raise
@@ -383,7 +383,7 @@ def main():
                               v1_fills=first["fills"]-fills,v1_metrics=v2.metrics(first),
                               shared_capital=START, shared_cash=first["equity"]-START+second["cash"],
                               shared_equity=first["equity"]-START+second["equity"],
-                              individual_loss_limit=30 if not replay else 50,
+                              individual_loss_limit=25 if not replay else 50,
                               v2_metrics=v2.metrics(second),aligned=first["stamp"]==second["stamp"],
                               **{k:v for k,v in second.items() if k!="stats"})),flush=True)
         print(json.dumps(dict(version="V1",heartbeat=int(time.time()), status=status if replay else "retired",
