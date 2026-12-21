@@ -14,5 +14,5 @@ jobs:
           printf 'IEX AAPL L1 %s 100 101\nIEX AAPL L1 %s 100 101\nIEX AAPL L1 %s 102 101\n' "$t" "$t" "$t" | /tmp/qd-feed > /tmp/output
           test "$(wc -l < /tmp/output)" -eq 1
       - run: sudo apt-get update && sudo apt-get install -y libboost-system-dev libssl-dev
-      - run: g++ -std=c++23 -O2 -Wall -Wextra multi_feed/native_ws.cpp -o /tmp/qd-ws -lboost_system -lssl -lcrypto -pthread
+      - run: g++ -std=c++23 -O2 -Wall -Wextra multi_feed/native_ws.cpp -o /tmp/qd-ws -DBOOST_ERROR_CODE_HEADER_ONLY -lssl -lcrypto -pthread
       - run: g++ -std=c++23 -O2 -Wall -Wextra -Werror multi_feed/bench.cpp -o /tmp/qd-bench -pthread && /tmp/qd-bench
