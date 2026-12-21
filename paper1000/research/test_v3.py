@@ -59,3 +59,11 @@ class StrategyTests(unittest.TestCase):
         self.assertEqual(v3.replay(prices,[1320],2)["V3"]["fills"],0)
         self.assertEqual((sim.FEE,sim.SLIP),old)
         self.assertEqual(v3.replay(prices,[1320])["V3"]["fills"],2)
+
+    def test_persistent_downtrend_and_cash_cap(self):
+        falling = [100-i*.04 for i in range(19)]+[98.9,99.1]
+        self.assertEqual(self.decision(falling)[0],"hold")
+        self.s["cash"]=12
+        self.assertLessEqual(self.decision(self.up)[1]["budget"],12)
+        self.s["cash"]=0
+        self.assertEqual(self.decision(self.up)[1]["budget"],0)
