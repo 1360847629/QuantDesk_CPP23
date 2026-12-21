@@ -28,3 +28,6 @@ jobs:
           python3 -c 'import json,collections; rows=[json.loads(x) for x in open("/tmp/quotes.jsonl")]; counts=collections.Counter(r["quote"]["venue"] for r in rows); print("Normalized quotes:",dict(counts)); print("Cross-venue comparisons:",sum(r["cross_venue"] is not None for r in rows)); assert all(counts[v]>0 for v in ("COINBASE","KRAKEN","BINANCEUS"))'
       - name: Benchmark inter-thread queue transfer
         run: g++ -std=c++23 -O2 -Wall -Wextra -Werror multi_feed/thread_bench.cpp -o /tmp/qd-thread-bench -pthread && /tmp/qd-thread-bench
+      - name: Report actual live local processing latency
+        run: |
+          python3 -c 'import json,collections; d=collections.defaultdict(list); [d[r["quote"]["venue"]].append(r["local_processing_ns"]/1000) for r in map(json.loads,open("/tmp/quotes.jsonl"))]; assert d; print("Live local latency microseconds"); [(print(k,len(v),{str(p):sorted(v)[int(p*(len(v)-1))] for p in (.5,.95,.99,.999)})) for k,v in d.items()]'
