@@ -217,7 +217,7 @@ def read(db):
     return json.loads(db.execute("SELECT data FROM state WHERE id=1").fetchone()[0])
 
 
-def step(db, stamp, marks, signals, plans=None):
+def step(db, stamp, marks, signals, plans=None, shared_offset=0, loss_limit=50):
     with db:
         db.execute("BEGIN IMMEDIATE")
         s = read(db)
@@ -235,7 +235,7 @@ def step(db, stamp, marks, signals, plans=None):
 
         def risk():
             s["equity"] = s["cash"] + sum(p["qty"] * marks[a] for a, p in pos.items())
-            if s["equity"] <= START - 50:
+            if s["equity"] <= START - loss_limit:
                 s["stop"] = "cumulative"
             elif s["equity"] <= s["baseline"] - 20 and not s["stop"]:
                 s["stop"] = "daily"
@@ -282,7 +282,7 @@ def step(db, stamp, marks, signals, plans=None):
                     fill(a, False, "cap", min(200, pos[a]["qty"] * marks[a] - 299))
             if not s["stop"] and a not in pos and signals[a] in ("momentum", "reversion"):
                 limit = plans[a]["budget"] if plans is not None else 200
-                budget = min(200, limit, s["cash"]) / (1 + FEE)
+                budget = min(200, limit, s["cash"], max(0, s["cash"] + shared_offset)) / (1 + FEE)
                 if budget > 0:
                     fill(a, True, signals[a], budget)
         if s["stop"]:
@@ -322,8 +322,17 @@ def process(db, data, now, replay=False, shadow=None, retire_v1=False):
                 cost = ((1+SLIP)*(1+FEE))/((1-SLIP)*(1-FEE))-1
                 decisions = {a: v2.decide([data[a][k] for k in window],state,a,t,cost)
                              for a in ASSETS}
+                # Production has exactly one active ledger (V2). V1 is frozen.
+                # Its net historical P/L offsets V2 cash; never mint a second pool.
+                offset = 0
+                if retire_v1:
+                    retired = read(db)
+                    if retired["positions"]:
+                        raise ValueError("Retired ledger has open positions; migration blocked")
+                    offset = retired["equity"] - START
                 step(shadow,t,marks,{a:d[0] for a,d in decisions.items()},
-                     {a:d[1] for a,d in decisions.items()})
+                     {a:d[1] for a,d in decisions.items()},
+                     shared_offset=offset, loss_limit=30 if retire_v1 else 50)
             except Exception as error:
                 if replay:
                     raise
@@ -372,6 +381,9 @@ def main():
         print(json.dumps(dict(version="V2",comparison_start=start,
                               v1_change=first["equity"]-equity,v1_fees=first["fees"]-fees,
                               v1_fills=first["fills"]-fills,v1_metrics=v2.metrics(first),
+                              shared_capital=START, shared_cash=first["equity"]-START+second["cash"],
+                              shared_equity=first["equity"]-START+second["equity"],
+                              individual_loss_limit=30 if not replay else 50,
                               v2_metrics=v2.metrics(second),aligned=first["stamp"]==second["stamp"],
                               **{k:v for k,v in second.items() if k!="stats"})),flush=True)
         print(json.dumps(dict(version="V1",heartbeat=int(time.time()), status=status if replay else "retired",
