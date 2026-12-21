@@ -1,0 +1,15 @@
+name: Multi-feed validation
+on:
+  push:
+    branches: [multi-exchange-market-data]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: g++ -std=c++23 -O2 -Wall -Wextra -Werror multi_feed/engine.cpp -o /tmp/qd-feed
+      - run: python3 -m py_compile multi_feed/bridge.py
+      - run: |
+          t=$(date +%s%3N)
+          printf 'IEX AAPL L1 %s 100 101\nIEX AAPL L1 %s 100 101\nIEX AAPL L1 %s 102 101\n' "$t" "$t" "$t" | /tmp/qd-feed > /tmp/output
+          test "$(wc -l < /tmp/output)" -eq 1
