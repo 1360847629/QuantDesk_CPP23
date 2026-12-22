@@ -36,6 +36,8 @@ jobs:
           cat /tmp/rl.json
           python -m research.portfolio /tmp/history > /tmp/portfolio.json
           cat /tmp/portfolio.json
+          python -m research.walk_forward /tmp/history > /tmp/walk.json
+          cat /tmp/walk.json
       - uses: actions/upload-artifact@v4
         with:
           name: v31-ml-results
@@ -45,3 +47,4 @@ jobs:
             /tmp/ohlcv.json
             /tmp/rl.json
             /tmp/portfolio.json
+            /tmp/walk.json
