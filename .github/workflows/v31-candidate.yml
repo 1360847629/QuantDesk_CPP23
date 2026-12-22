@@ -1,0 +1,29 @@
+name: V3.1 candidate
+on:
+  push:
+    branches: [paper-v31-research]
+    paths: ['paper1000/research/v31.py', '.github/workflows/v31-candidate.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: v31-coinbase-90d
+          run-id: 50942402294
+          github-token: ${{ github.token }}
+          path: /tmp/history
+      - name: Evaluate development only
+        working-directory: paper1000
+        run: |
+          python3 -m research.v31 /tmp/history > /tmp/v31.json
+          cat /tmp/v31.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v31-candidate
+          path: /tmp/v31.json
