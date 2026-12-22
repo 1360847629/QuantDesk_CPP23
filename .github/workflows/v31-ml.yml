@@ -30,9 +30,12 @@ jobs:
           cat /tmp/ml.json
           python -m research.sequence_returns /tmp/history > /tmp/sequence.json
           cat /tmp/sequence.json
+          python -m research.sequence_returns /tmp/history --ohlcv > /tmp/ohlcv.json
+          cat /tmp/ohlcv.json
       - uses: actions/upload-artifact@v4
         with:
           name: v31-ml-results
           path: |
             /tmp/ml.json
             /tmp/sequence.json
+            /tmp/ohlcv.json
