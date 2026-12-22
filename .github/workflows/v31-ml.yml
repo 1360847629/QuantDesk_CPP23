@@ -2,7 +2,7 @@ name: V31 ML research
 on:
   push:
     branches: [paper-v31-research]
-    paths: ['paper1000/research/ml_returns.py', 'paper1000/research/transformer_returns.py', '.github/workflows/v31-ml.yml']
+    paths: ['paper1000/research/ml_returns.py', 'paper1000/research/transformer_returns.py', 'paper1000/research/sequence_returns.py', '.github/workflows/v31-ml.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +28,11 @@ jobs:
         run: |
           python -m research.ml_returns /tmp/history > /tmp/ml.json
           cat /tmp/ml.json
+          python -m research.sequence_returns /tmp/history > /tmp/sequence.json
+          cat /tmp/sequence.json
       - uses: actions/upload-artifact@v4
         with:
           name: v31-ml-results
-          path: /tmp/ml.json
+          path: |
+            /tmp/ml.json
+            /tmp/sequence.json
