@@ -385,8 +385,8 @@ def main():
             shadow.execute("INSERT INTO comparison VALUES(?,?,?,?)",
                            (baseline["stamp"],baseline["equity"],baseline["fees"],baseline["fills"]))
         start,equity,fees,fills = shadow.execute("SELECT * FROM comparison").fetchone()
-    if args.mode == "run" and read(shadow)["positions"]:
-        raise RuntimeError("V2 retirement requires flat ledger; no new trades permitted")
+     # Retirement is read-only even if a residual position exists.
+    # Preserve it for reconciliation; never invent a liquidation price.
     while True:
         status = "report"
         latest, source, closes = {}, None, {}
@@ -405,7 +405,7 @@ def main():
                 raise
             status = f"waiting: {error}"
         first,second = read(db),read(shadow)
-        print(json.dumps(dict(version="V2",status="research" if replay else "retired",comparison_start=start,
+        print(json.dumps(dict(version="V2",status="research" if replay else ("retired_pending_close" if second["positions"] else "retired"),comparison_start=start,
                               v1_change=first["equity"]-equity,v1_fees=first["fees"]-fees,
                               v1_fills=first["fills"]-fills,v1_metrics=v2.metrics(first),
                               shared_capital=START, shared_cash=first["equity"]-START+second["cash"],
