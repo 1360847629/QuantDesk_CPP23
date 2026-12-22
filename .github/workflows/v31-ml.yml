@@ -34,6 +34,8 @@ jobs:
           cat /tmp/ohlcv.json
           python -m research.rl_policy /tmp/history > /tmp/rl.json
           cat /tmp/rl.json
+          python -m research.portfolio /tmp/history > /tmp/portfolio.json
+          cat /tmp/portfolio.json
       - uses: actions/upload-artifact@v4
         with:
           name: v31-ml-results
@@ -42,3 +44,4 @@ jobs:
             /tmp/sequence.json
             /tmp/ohlcv.json
             /tmp/rl.json
+            /tmp/portfolio.json
