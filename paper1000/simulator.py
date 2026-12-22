@@ -218,6 +218,9 @@ def read(db):
 
 
 def step(db, stamp, marks, signals, plans=None):
+    # Research branch: uniform risk limits for all historical models.
+    order_limit = 25
+    loss_limit = 25
     with db:
         db.execute("BEGIN IMMEDIATE")
         s = read(db)
@@ -235,7 +238,7 @@ def step(db, stamp, marks, signals, plans=None):
 
         def risk():
             s["equity"] = s["cash"] + sum(p["qty"] * marks[a] for a, p in pos.items())
-            if s["equity"] <= START - 50:
+            if s["equity"] <= START - loss_limit:
                 s["stop"] = "cumulative"
             elif s["equity"] <= s["baseline"] - 20 and not s["stop"]:
                 s["stop"] = "daily"
@@ -276,19 +279,19 @@ def step(db, stamp, marks, signals, plans=None):
         for a in ASSETS:
             if a in pos and signals[a] == "sell":
                 while a in pos:
-                    fill(a, False, "exit", 200)
+                    fill(a, False, "exit", order_limit)
             if a in pos and pos[a]["qty"] * marks[a] > 300:
                 while a in pos and pos[a]["qty"] * marks[a] > 300:
-                    fill(a, False, "cap", min(200, pos[a]["qty"] * marks[a] - 299))
+                    fill(a, False, "cap", min(order_limit, pos[a]["qty"] * marks[a] - 299))
             if not s["stop"] and a not in pos and signals[a] in ("momentum", "reversion"):
-                limit = plans[a]["budget"] if plans is not None else 200
-                budget = min(200, limit, s["cash"]) / (1 + FEE)
+                limit = plans[a]["budget"] if plans is not None else order_limit
+                budget = min(order_limit, limit, s["cash"]) / (1 + FEE)
                 if budget > 0:
                     fill(a, True, signals[a], budget)
         if s["stop"]:
             for a in list(pos):
                 while a in pos:
-                    fill(a, False, s["stop"], 200)
+                    fill(a, False, s["stop"], order_limit)
         v2.observe(s,previous,stamp)
         s.update(stamp=stamp, marks=marks, signals=signals,
                  pnl=s["equity"] - START, daily=s["equity"] - s["baseline"],
