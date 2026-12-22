@@ -6,6 +6,15 @@ import simulator as sim
 import v2
 from research import v3
 
+def regime(prices):
+    returns=[b/a-1 for a,b in zip(prices[:-1],prices[1:])]
+    variance=returns[0]**2
+    for x in returns[1:]:
+        variance=.94*variance+.06*x*x
+    path=sum(abs(x) for x in returns)
+    efficiency=sum(returns)/path if path else 0
+    return efficiency, variance**.5
+
 def decide(prices,state,asset,t,cost):
     last=prices[-1]
     fast=mean(prices[-15:])
@@ -18,10 +27,13 @@ def decide(prices,state,asset,t,cost):
         move=last*p["qty"]/p["cost"]-1
         exit_now=move<=-.008 or t-p["entered"]>=240*60 or (move>=cost and last<fast) or fast<slow
         return ("sell" if exit_now else "hold"),plan
-    if state["stop"] or t-state.get("last_exit",{}).get(asset,-7200)<7200:
+    if state["stop"] or t-state.get("last_exit",{}).get(asset,-14400)<14400:
         return "hold",plan
     # Only enter sustained trends with a pullback and recovery.
-    hurdle=max(2*cost,vol*8)
+    efficiency, forecast=regime(prices)
+    hurdle=max(3*cost,forecast*12,vol*8)
+    if efficiency<.12 or forecast>.003:
+        return "hold",plan
     if fast>slow>long and last>fast and prices[-2]<=fast and last/prices[-240]-1>hurdle:
         return "momentum",plan
     return "hold",plan
