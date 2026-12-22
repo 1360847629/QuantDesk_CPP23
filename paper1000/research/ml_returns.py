@@ -53,5 +53,27 @@ def main():
         selected=actual[pred>m*cost]-m*cost
         d[str(m)]={"signals":len(selected),"mean_net_log_return":float(selected.mean()) if len(selected) else None,"positive_fraction":float((selected>0).mean()) if len(selected) else None}
     result["models"]["ensemble"]=d
+    # Reweight only from outcomes whose 30-minute labels have matured.
+    timestamps=np.array([r[0] for r in val])
+    P=np.column_stack(predictions)
+    adaptive=np.zeros(len(val))
+    eligible=np.zeros(len(val),dtype=bool)
+    for i,t in enumerate(timestamps):
+        lo=np.searchsorted(timestamps,t-7*86400)
+        hi=np.searchsorted(timestamps,t-1800,side="left")
+        if hi-lo<200: continue
+        hist=P[lo:hi]; realized=actual[lo:hi]
+        for_cost=hist>cost
+        counts=for_cost.sum(0)
+        edges=np.divide((for_cost*(realized[:,None]-cost)).sum(0),np.maximum(counts,1))
+        weights=np.where((counts>=20)&(edges>0),edges,0.)
+        if weights.sum()>0:
+            adaptive[i]=P[i]@ (weights/weights.sum())
+            eligible[i]=True
+    d={"eligible_observations":int(eligible.sum()),"mae":float(np.mean(abs(adaptive-actual)))}
+    for m in (1,2):
+        selected=actual[eligible & (adaptive>m*cost)]-m*cost
+        d[str(m)]={"signals":len(selected),"mean_net_log_return":float(selected.mean()) if len(selected) else None,"positive_fraction":float((selected>0).mean()) if len(selected) else None}
+    result["models"]["adaptive_ensemble"]=d
     print(json.dumps(result,indent=2,allow_nan=False))
 if __name__=="__main__": main()
