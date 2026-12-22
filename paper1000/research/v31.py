@@ -15,7 +15,17 @@ def regime(prices):
     efficiency=sum(returns)/path if path else 0
     return efficiency, variance**.5
 
-def decide(prices,state,asset,t,cost,use_hmm=False):
+def garch_forecast(prices):
+    # Fixed stationary GARCH(1,1) research parameters, not fitted.
+    returns=[b/a-1 for a,b in zip(prices[:-1],prices[1:])]
+    seed=returns[:30]
+    base=max(1e-12,sum(x*x for x in seed)/len(seed))
+    variance=base
+    for x in returns[30:]:
+        variance=.03*base+.10*x*x+.87*variance
+    return variance**.5
+
+def decide(prices,state,asset,t,cost,use_hmm=False,use_garch=False):
     last=prices[-1]
     fast=mean(prices[-15:])
     slow=mean(prices[-60:])
@@ -31,6 +41,8 @@ def decide(prices,state,asset,t,cost,use_hmm=False):
         return "hold",plan
     # Only enter sustained trends with a pullback and recovery.
     efficiency, forecast=regime(prices)
+    if use_garch:
+        forecast=garch_forecast(prices)
     hurdle=max(3*cost,forecast*12,vol*8)
     if efficiency<.12 or forecast>.003:
         return "hold",plan
@@ -42,7 +54,7 @@ def decide(prices,state,asset,t,cost,use_hmm=False):
         return "momentum",plan
     return "hold",plan
 
-def replay(data,times,multiplier=1,use_hmm=False):
+def replay(data,times,multiplier=1,use_hmm=False,use_garch=False):
     with closing(sim.ledger(":memory:")) as db, patch.object(sim,"FEE",sim.FEE*multiplier), patch.object(sim,"SLIP",sim.SLIP*multiplier):
         cost=(1+sim.FEE)*(1+sim.SLIP)/((1-sim.FEE)*(1-sim.SLIP))-1
         for t in times:
@@ -53,7 +65,7 @@ def replay(data,times,multiplier=1,use_hmm=False):
                 signals={a:"sell" if a in state["positions"] else "hold" for a in sim.ASSETS}
                 sim.step(db,t,marks,signals)
                 continue
-            d={a:decide([data[a][k] for k in window],state,a,t,cost,use_hmm) for a in sim.ASSETS}
+            d={a:decide([data[a][k] for k in window],state,a,t,cost,use_hmm,use_garch) for a in sim.ASSETS}
             sim.step(db,t,marks,{a:x[0] for a,x in d.items()},{a:x[1] for a,x in d.items()})
         s=sim.read(db)
         return dict(pnl=s["pnl"],fees=s["fees"],fills=s["fills"],stop=s["stop"],open_positions=list(s["positions"]),**v2.metrics(s))
@@ -66,4 +78,4 @@ if __name__=="__main__":
     common=sorted(set.intersection(*(set(data[a]) for a in sim.ASSETS)))
     split=common[0]+int((common[-1]-common[0])*.7)
     times=[t for t in common[240:] if t<split]
-    print(json.dumps({"development":{name:{str(m):replay(data,times,m,enabled) for m in (1,2)} for name,enabled in (("baseline",False),("hmm",True))}},indent=2,allow_nan=False))
+    print(json.dumps({"development":{name:{str(m):replay(data,times,m,h,g) for m in (1,2)} for name,h,g in (("baseline",False,False),("hmm",True,False),("garch",False,True),("hmm_garch",True,True))}},indent=2,allow_nan=False))
