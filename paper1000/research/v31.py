@@ -1,0 +1,53 @@
+"""Offline candidate; no production activation."""
+from statistics import mean, pstdev
+from contextlib import closing
+from unittest.mock import patch
+import simulator as sim
+import v2
+from research import v3
+
+def decide(prices,state,asset,t,cost):
+    last=prices[-1]
+    fast=mean(prices[-15:])
+    slow=mean(prices[-60:])
+    long=mean(prices[-240:])
+    vol=pstdev([b/a-1 for a,b in zip(prices[-61:-1],prices[-60:])])
+    plan={"budget":25}
+    p=state["positions"].get(asset)
+    if p:
+        move=last*p["qty"]/p["cost"]-1
+        exit_now=move<=-.008 or t-p["entered"]>=240*60 or (move>=cost and last<fast) or fast<slow
+        return ("sell" if exit_now else "hold"),plan
+    if state["stop"] or t-state.get("last_exit",{}).get(asset,-7200)<7200:
+        return "hold",plan
+    # Only enter sustained trends with a pullback and recovery.
+    hurdle=max(2*cost,vol*8)
+    if fast>slow>long and last>fast and prices[-2]<=fast and last/prices[-240]-1>hurdle:
+        return "momentum",plan
+    return "hold",plan
+
+def replay(data,times,multiplier=1):
+    with closing(sim.ledger(":memory:")) as db, patch.object(sim,"FEE",sim.FEE*multiplier), patch.object(sim,"SLIP",sim.SLIP*multiplier):
+        cost=(1+sim.FEE)*(1+sim.SLIP)/((1-sim.FEE)*(1-sim.SLIP))-1
+        for t in times:
+            marks={a:data[a][t] for a in sim.ASSETS}
+            state=sim.read(db)
+            window=range(t-240*60,t,60)
+            if any(k not in data[a] for a in sim.ASSETS for k in window):
+                signals={a:"sell" if a in state["positions"] else "hold" for a in sim.ASSETS}
+                sim.step(db,t,marks,signals)
+                continue
+            d={a:decide([data[a][k] for k in window],state,a,t,cost) for a in sim.ASSETS}
+            sim.step(db,t,marks,{a:x[0] for a,x in d.items()},{a:x[1] for a,x in d.items()})
+        s=sim.read(db)
+        return dict(pnl=s["pnl"],fees=s["fees"],fills=s["fills"],stop=s["stop"],open_positions=list(s["positions"]),**v2.metrics(s))
+
+if __name__=="__main__":
+    import sys,json
+    from pathlib import Path
+    p=Path(sys.argv[1])
+    data={a:v3.load(p/(a+".json")) for a in sim.ASSETS}
+    common=sorted(set.intersection(*(set(data[a]) for a in sim.ASSETS)))
+    split=common[0]+int((common[-1]-common[0])*.7)
+    times=[t for t in common[240:] if t<split]
+    print(json.dumps({"development":{str(m):replay(data,times,m) for m in (1,2)}},indent=2,allow_nan=False))
