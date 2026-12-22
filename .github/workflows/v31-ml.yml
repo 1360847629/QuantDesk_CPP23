@@ -2,7 +2,7 @@ name: V31 ML research
 on:
   push:
     branches: [paper-v31-research]
-    paths: ['paper1000/research/ml_returns.py', '.github/workflows/v31-ml.yml']
+    paths: ['paper1000/research/ml_returns.py', 'paper1000/research/transformer_returns.py', '.github/workflows/v31-ml.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,7 @@ jobs:
           github-token: ${{ github.token }}
           path: /tmp/history
       - run: pip install numpy==2.2.6 xgboost==2.1.4 lightgbm==4.6.0 scikit-learn==1.6.1
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - working-directory: paper1000
         run: |
           python -m research.ml_returns /tmp/history > /tmp/ml.json
