@@ -38,6 +38,8 @@ jobs:
           cat /tmp/portfolio.json
           python -m research.walk_forward /tmp/history > /tmp/walk.json
           cat /tmp/walk.json
+          python -m research.signal_portfolio /tmp/history > /tmp/signal_portfolio.json
+          cat /tmp/signal_portfolio.json
       - uses: actions/upload-artifact@v4
         with:
           name: v31-ml-results
@@ -48,3 +50,4 @@ jobs:
             /tmp/rl.json
             /tmp/portfolio.json
             /tmp/walk.json
+            /tmp/signal_portfolio.json
