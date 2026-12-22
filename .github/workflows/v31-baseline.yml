@@ -1,0 +1,29 @@
+name: V3.1 baseline
+on:
+  push:
+    branches: [paper-v31-research]
+    paths: ['paper1000/research/baseline90.py', '.github/workflows/v31-baseline.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: v31-coinbase-90d
+          run-id: 50942402294
+          github-token: ${{ github.token }}
+          path: /tmp/history
+      - name: Run chronological baseline
+        working-directory: paper1000
+        run: |
+          python3 -m research.baseline90 /tmp/history > /tmp/baseline.json
+          cat /tmp/baseline.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v31-baseline
+          path: /tmp/baseline.json
