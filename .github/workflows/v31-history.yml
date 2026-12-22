@@ -1,0 +1,35 @@
+name: V3.1 historical data
+on:
+  push:
+    branches: [paper-v31-research]
+    paths: ['paper1000/research/history.py', '.github/workflows/v31-history.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect completed BTC and ETH candles
+        run: python3 paper1000/research/history.py --days 90 --output /tmp/v31-history
+      - name: Validate synchronized coverage
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('/tmp/v31-history')
+          m=json.loads((p/'manifest.json').read_text())
+          a,b=({r[0] for r in json.loads((p/(s+'.json')).read_text())} for s in ('BTC','ETH'))
+          expected=set(range(m['start'],m['end_exclusive'],60))
+          common=a&b
+          print(json.dumps({'expected':len(expected),'synchronized':len(common),'missing':len(expected-common),'coverage':len(common)/len(expected)}))
+          assert common<=expected and len(common)/len(expected)>=.95
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v31-coinbase-90d
+          path: /tmp/v31-history
+          retention-days: 14
