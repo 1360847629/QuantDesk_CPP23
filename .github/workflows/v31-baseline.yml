@@ -2,7 +2,7 @@ name: V3.1 baseline
 on:
   push:
     branches: [paper-v31-research]
-    paths: ['paper1000/research/baseline90.py', '.github/workflows/v31-baseline.yml']
+    paths: ['paper1000/simulator.py', 'paper1000/research/baseline90.py', '.github/workflows/v31-baseline.yml']
 permissions:
   contents: read
   actions: read
@@ -25,5 +25,5 @@ jobs:
           cat /tmp/baseline.json
       - uses: actions/upload-artifact@v4
         with:
-          name: v31-baseline
+          name: v31-baseline-risk25
           path: /tmp/baseline.json
