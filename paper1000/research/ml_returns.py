@@ -5,6 +5,7 @@ import numpy as np
 from xgboost import XGBRegressor
 from lightgbm import LGBMRegressor
 from research import v3
+from research.transformer_returns import TransformerRegressor
 import simulator as sim
 
 def samples(data):
@@ -36,13 +37,21 @@ def main():
     V=np.array([r[1] for r in val]); actual=np.array([r[2] for r in val])
     cost=np.log((1+sim.FEE)*(1+sim.SLIP)/((1-sim.FEE)*(1-sim.SLIP)))
     result={"train":len(train),"validation":len(val),"models":{}}
-    for name,model in [("xgboost",XGBRegressor(n_estimators=150,max_depth=3,learning_rate=.03,n_jobs=2,random_state=42)),("lightgbm",LGBMRegressor(n_estimators=150,num_leaves=15,learning_rate=.03,n_jobs=2,random_state=42,verbosity=-1))]:
+    predictions=[]
+    for name,model in [("xgboost",XGBRegressor(n_estimators=150,max_depth=3,learning_rate=.03,n_jobs=2,random_state=42)),("lightgbm",LGBMRegressor(n_estimators=150,num_leaves=15,learning_rate=.03,n_jobs=2,random_state=42,verbosity=-1)),("transformer",TransformerRegressor())]:
         model.fit(X,y)
         pred=model.predict(V)
+        predictions.append(pred)
         d={"mae":float(np.mean(abs(pred-actual))),"zero_forecast_mae":float(np.mean(abs(actual)))}
         for m in (1,2):
             selected=actual[pred>m*cost]-m*cost
             d[str(m)]={"signals":len(selected),"mean_net_log_return":float(selected.mean()) if len(selected) else None,"positive_fraction":float((selected>0).mean()) if len(selected) else None}
         result["models"][name]=d
+    pred=np.mean(predictions,axis=0)
+    d={"mae":float(np.mean(abs(pred-actual))),"zero_forecast_mae":float(np.mean(abs(actual)))}
+    for m in (1,2):
+        selected=actual[pred>m*cost]-m*cost
+        d[str(m)]={"signals":len(selected),"mean_net_log_return":float(selected.mean()) if len(selected) else None,"positive_fraction":float((selected>0).mean()) if len(selected) else None}
+    result["models"]["ensemble"]=d
     print(json.dumps(result,indent=2,allow_nan=False))
 if __name__=="__main__": main()
