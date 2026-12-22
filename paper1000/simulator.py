@@ -393,6 +393,20 @@ def main():
         try:
             if args.mode == "run":
                 status = "retired"
+                if read(shadow)["positions"]:
+                    marks = {}
+                    for a in ASSETS:
+                        url = "https://api.exchange.coinbase.com/products/" + a + "-USD/ticker"
+                        req = urllib.request.Request(url, headers={"User-Agent":"QuantDesk"})
+                        with urllib.request.urlopen(req, timeout=8) as response:
+                            ticker = json.load(response)
+                        observed = dt.datetime.fromisoformat(ticker["time"].replace("Z","+00:00")).timestamp()
+                        bid = float(ticker["bid"])
+                        if not (0 <= time.time()-observed <= 120 and math.isfinite(bid) and bid > 0):
+                            raise ValueError("Retirement waiting for fresh bid")
+                        marks[a] = bid
+                    step(shadow, int(time.time()), marks, {a:"sell" for a in ASSETS},
+                         loss_limit=25, order_limit=25)
             elif replay:
                 data = {a: series(candles(a)) for a in ASSETS}
                 latest = {a: max(v)-60 for a, v in data.items()}
