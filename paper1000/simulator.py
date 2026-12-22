@@ -319,7 +319,7 @@ def process(db, data, now, replay=False, shadow=None, retire_v1=False):
         # Historical replay remains available for research only.
         if not retire_v1:
             step(db, t, marks, signals)
-        if shadow is not None:
+        if shadow is not None and (replay or not retire_v1):
             try:
                 state = read(shadow)
                 cost = ((1+SLIP)*(1+FEE))/((1-SLIP)*(1-FEE))-1
@@ -385,16 +385,14 @@ def main():
             shadow.execute("INSERT INTO comparison VALUES(?,?,?,?)",
                            (baseline["stamp"],baseline["equity"],baseline["fees"],baseline["fills"]))
         start,equity,fees,fills = shadow.execute("SELECT * FROM comparison").fetchone()
-    if args.mode == "run":
-        stream = TradeStream()
-        threading.Thread(target=stream.run, daemon=True).start()
+    if args.mode == "run" and read(shadow)["positions"]:
+        raise RuntimeError("V2 retirement requires flat ledger; no new trades permitted")
     while True:
         status = "report"
         latest, source, closes = {}, None, {}
         try:
             if args.mode == "run":
-                status, source, closes = poll(db, stream, shadow, retire_v1=True)
-                latest = {a: t - 60 for a, t in closes[source].items()} if source else {}
+                status = "retired"
             elif replay:
                 data = {a: series(candles(a)) for a in ASSETS}
                 latest = {a: max(v)-60 for a, v in data.items()}
@@ -407,7 +405,7 @@ def main():
                 raise
             status = f"waiting: {error}"
         first,second = read(db),read(shadow)
-        print(json.dumps(dict(version="V2",comparison_start=start,
+        print(json.dumps(dict(version="V2",status="research" if replay else "retired",comparison_start=start,
                               v1_change=first["equity"]-equity,v1_fees=first["fees"]-fees,
                               v1_fills=first["fills"]-fills,v1_metrics=v2.metrics(first),
                               shared_capital=START, shared_cash=first["equity"]-START+second["cash"],
