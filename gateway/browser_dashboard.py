@@ -2,11 +2,18 @@ from test_dashboard import account,positions,orders,patch,d
 from playwright.sync_api import sync_playwright
 import threading
 with d.HTTPServer(('127.0.0.1',8765),d.Handler) as server, sync_playwright() as pw:
+    import hashlib, secrets
+    password = secrets.token_urlsafe(24)
+    server.owner_digest = hashlib.sha256(password.encode()).digest()
     threading.Thread(target=server.serve_forever,daemon=True).start()
     b=pw.chromium.launch()
     p=b.new_page()
     url='http://127.0.0.1:8765/'
     with patch.object(d,'snapshot',return_value=(account,positions,orders)):
+        assert p.goto(url).status == 401
+        p.fill('input[name=password]',password)
+        p.get_by_text('Sign in',exact=True).click()
+        p.locator('tbody').first.wait_for()
         for width in [390,1280]:
             p.set_viewport_size({'width':width,'height':850})
             r=p.goto(url)

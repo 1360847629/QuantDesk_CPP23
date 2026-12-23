@@ -21,9 +21,9 @@ function paper(){
  const usd=n=>'$'+fmt(n/100),units=n=>fmt(n/1e6,6)
  const dates=Object.keys(daily['BTC-USD']).filter(t=>daily['ETH-USD'][t]).sort((a,b)=>Number(a)-Number(b))
  const returns=dates.slice(1).map((t,i)=>symbols.map(k=>daily[k+'-USD'][t][1]/daily[k+'-USD'][dates[i]][1]-1))
- view.innerHTML='<div class="row"><h2>Paper account · USD</h2><div class="group">'+picker('mode','Market source',['Snapshot replay','Live feed'],streaming?'Live feed':'Snapshot replay')+
+ view.innerHTML='<div class="row"><h2>Demo paper account · USD</h2><div class="group">'+picker('mode','Market source',['Snapshot replay','Live feed'],streaming?'Live feed':'Snapshot replay')+
  '<button id="pause" class="down"></button><button id="save">Export journal ↓</button></div></div>'+
- '<p>Local only · Separate accounts · Long only · 10 bp fee · $50k per asset · $2k daily stop · Orders process only while this tab is active.</p>'+
+ '<p>Simulated orders stay in this browser profile. Anyone sharing it can see this demo history. · Separate accounts · Long only · 10 bp fee · $50k per asset · $2k daily stop · Orders process only while this tab is active.</p>'+
  '<div id="balances"></div><div class="grid"><article><h2>Watchlist · Coinbase USD</h2><div id="watch"></div><div class="row"><h2>Order ticket</h2>'+picker('pair','Product',symbols,coin)+'</div>'+
  '<form id="ticket" class="group">'+picker('side','Side',['Buy','Sell'],'Buy')+picker('type','Order type',['Market','Limit'],'Market')+
  '<label>Units <input id="qty" type="number" required min="0.000001" step="0.000001" value="0.01"></label><label>Limit USD <input disabled id="price" min="0.01" step="0.01" type="number" required></label>'+

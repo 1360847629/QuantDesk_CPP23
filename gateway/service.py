@@ -27,6 +27,13 @@ logging.basicConfig(level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
+@api.middleware("http")
+async def private_response(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 def users():
     cfg = json.loads(CONFIG.read_text())
     tokens, accounts = set(), set()
@@ -182,7 +189,7 @@ def audit(identity=Depends(principal)):
         if r["seq"]!=i or chain(prev,r["event"])!=r["digest"]:
             raise HTTPException(500,"Journal verification failed")
         prev = r["digest"]
-    return {"head":prev,"events":events}
+    return {"verified": True}
 
 
 @api.get("/health")

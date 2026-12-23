@@ -14,7 +14,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Store the printed token privately. It appears once. Open http://127.0.0.1:8060/docs and select Authorize to paste the token. GET /health reports the worker heartbeat, not broker connectivity. GET /audit verifies the hash chain before returning events across all traders. Treat this role as sensitive.
+Store the printed token privately. It appears once. Open http://127.0.0.1:8060/docs and select Authorize to paste the token. GET /health reports the worker heartbeat, not broker connectivity. GET /audit verifies the hash chain and reports only whether verification succeeded. Order details remain scoped to the trader and account.
 
 ## Enable optional sandbox access
 
@@ -38,7 +38,7 @@ Use the new trader token in the local API docs. POST /orders accepts a fresh UUI
 
 Bearer tokens are stored as SHA-256 hashes of random 256-bit values. Paper API keys are plaintext in the private users.json file. Use a trusted host with encrypted storage. Keep the HTTP interface on loopback. Never expose this deployment to the internet. To revoke a token, stop Compose, replace the corresponding hash in the private file with the SHA-256 digest of a new random token and recreate the containers. Avoid removing traders or changing their broker credentials while orders remain open.
 
-Use docker compose logs --tail=50 primary standby for diagnostics. A stale heartbeat returns 503. On failure, check the paper broker for outstanding orders. Stop Compose before backing up the state directory and credentials to encrypted storage. After restoring, compare orders with the broker before restarting. An old backup may omit orders. Keep a separate protected copy of the audit head and export for comparison. A database administrator could rewrite the chain or truncate its tail. This is an operational record, not immutable archival storage or certification. It does not capture every authentication failure or every exchange fill.
+Use docker compose logs --tail=50 primary standby for diagnostics. A stale heartbeat returns 503. On failure, check the paper broker for outstanding orders. Stop Compose before backing up the state directory and credentials to encrypted storage. After restoring, compare orders with the broker before restarting. An old backup may omit orders. Retain protected offline backups for comparison. A database administrator could rewrite the chain or truncate its tail. This is an operational record, not immutable archival storage or certification. It does not capture every authentication failure or every exchange fill.
 
 Run python3 test_service.py in an environment with the dependencies from Dockerfile. Run bash smoke.sh for an isolated, auditor-only Docker takeover test. Neither test needs broker credentials. The public CI does not perform a broker submission.
 

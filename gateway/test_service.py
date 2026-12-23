@@ -101,7 +101,9 @@ class Gateway(unittest.TestCase):
         self.assertEqual(self.post().status_code,409)
         self.assertEqual(self.api.get("/orders",headers=auth("alice")).json()[0]["status"],"canceled")
         self.assertEqual(self.post("bob").status_code,200)
-        self.assertEqual(self.api.get("/audit",headers=auth("audit")).status_code,200)
+        response = self.api.get("/audit",headers=auth("audit"))
+        self.assertEqual(response.json(), {"verified":True})
+        self.assertIn("no-store",response.headers["Cache-Control"])
         with s.transaction() as db:
             db.execute("UPDATE audit SET event='changed' WHERE seq=1")
         self.assertEqual(self.api.get("/audit",headers=auth("audit")).status_code,500)

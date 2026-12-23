@@ -1,5 +1,11 @@
 """Run with python3 -I gateway/dashboard.py. Keep port 8765 private."""
 import http.client
+import secrets
+import hashlib
+import time
+from getpass import getpass
+from http.cookies import SimpleCookie, CookieError
+from urllib.parse import parse_qs
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -92,18 +98,58 @@ article{{padding:18px;flex:1 1 195px;overflow-wrap:anywhere}}strong{{display:blo
 td,th{{padding:14px;border-bottom:1px solid #23364d}}td:first-child,th:first-child{{text-align:left}}
 nav,form{{display:flex;gap:16px;flex-wrap:wrap;margin-top:20px}}input,select,button{{display:block;border:1px solid #42617c;border-radius:6px;padding:10px;background:#162639;color:white;max-width:100%}}button{{align-self:end;background:#65e6c6;color:#081222;cursor:pointer}}
 </style><main><header><b>QuantDesk &nbsp; / &nbsp; Private portfolio</b><small>ALPACA PAPER · READ ONLY</small></header>
-<nav><a href="/">Overview</a><a href="/quotes">Market watch</a><a href="/research">Risk & signals</a><a href="/preview">Order preview</a></nav><h1>Account overview</h1><p>Retrieved {now} · USD · {"Auto refresh every "+str(interval)+"s" if refresh else "Manual refresh"} · <a href="{page}">Refresh now</a></p>
+<nav><a href="/">Overview</a><a href="/quotes">Market watch</a><a href="/research">Risk & signals</a><a href="/preview">Order preview</a></nav><form method="post" action="/logout"><button name="exit" value="1">Sign out</button></form><h1>Account overview</h1><p>Retrieved {now} · USD · {"Auto refresh every "+str(interval)+"s" if refresh else "Manual refresh"} · <a href="{page}">Refresh now</a></p>
 <div class="metrics">{cards}</div><p>¹ Equity change since the previous close includes any account adjustments. Open P&L is unrealized.</p>
 {content}<h2>Positions · {len(positions)}</h2>{holdings}<h2>Orders · Latest 50</h2>{history}
 <p>Simulated funds · Separate from the public browser account · No order entry</p></main></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
+    def authorize(self, form):
+        server = self.server
+        secure = self.headers["Host"].endswith(".app.github.dev")
+        name = "__Host-qd_owner" if secure else "qd_owner"
+        session = getattr(server, "session", "")
+        cookies = SimpleCookie()
+        try:
+            cookies.load(self.headers.get("Cookie", ""))
+        except CookieError:
+            cookies.clear()
+        valid = (session and time.monotonic() < server.expires and name in cookies
+                 and secrets.compare_digest(cookies[name].value.encode(), session.encode()))
+        if valid and self.path != "/logout":
+            return True
+        redirect = False
+        if valid and self.path == "/logout" and form is not None:
+            server.session = ""
+            redirect = True
+        elif self.path == "/login" and form is not None:
+            values = parse_qs(form.decode("ascii", "replace")).get("password", [])
+            if len(values) == 1 and getattr(server, "owner_digest", None) and secrets.compare_digest(
+                    hashlib.sha256(values[0].encode()).digest(), server.owner_digest):
+                server.session = secrets.token_urlsafe(32)
+                server.expires = time.monotonic() + 900
+                redirect = True
+        self.send_response(303 if redirect else 401)
+        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        if redirect:
+            age = 900 if server.session else 0
+            self.send_header("Set-Cookie", f"{name}={server.session}; HttpOnly; SameSite=Strict; Path=/; Max-Age={age}" + ("; Secure" if secure else ""))
+            self.send_header("Location", "/")
+        self.end_headers()
+        if not redirect:
+            self.wfile.write(b'<!doctype html><meta name="viewport" content="width=device-width"><title>QuantDesk | Owner</title><h1>QuantDesk owner sign-in</h1><form method="post" action="/login"><label>Dashboard password <input required type="password" name="password" autocomplete="current-password"></label> <button>Sign in</button></form>')
+        return False
+
+
     def log_message(self,*args):
         pass
 
     def do_POST(self):
-        if self.path!="/preview" or not self.headers.get("Content-Length","").isdigit() or not 0<int(self.headers["Content-Length"])<=1024:
+        if self.path not in ("/preview","/login","/logout") or not self.headers.get("Content-Length","").isdigit() or not 0<int(self.headers["Content-Length"])<=1024:
             self.send_error(405)
             return
         self.show(self.rfile.read(int(self.headers["Content-Length"])))
@@ -116,7 +162,12 @@ class Handler(BaseHTTPRequestHandler):
         hosts = {f"localhost:{PORT}",f"127.0.0.1:{PORT}"}
         if os.getenv("CODESPACE_NAME"):
             hosts.add(f'{os.environ["CODESPACE_NAME"]}-{PORT}.app.github.dev')
-        if self.headers.get("Host") not in hosts or page not in ("/","/quotes","/research","/preview"):
+        if self.headers.get("Host") not in hosts or page not in ("/login","/logout","/","/quotes","/research","/preview"):
+            self.send_error(404)
+            return
+        if not self.authorize(form):
+            return
+        if page in ("/login","/logout"):
             self.send_error(404)
             return
         try:
@@ -137,6 +188,13 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     with HTTPServer(("127.0.0.1",PORT),Handler) as server:
+        password = os.environ.pop("QD_OWNER_PASSWORD", None)
+        if password is None and sys.stdin.isatty():
+            password = getpass("Set a private dashboard password for this run (16+ characters): ")
+        if not password or len(password.strip()) < 16:
+            raise SystemExit("Set QD_OWNER_PASSWORD privately (16+ characters) or start interactively.")
+        server.owner_digest = hashlib.sha256(password.encode()).digest()
+        del password
         print("QuantDesk ready. Open private port 8765 in a browser. Ctrl+C stops the server.",flush=True)
         try:
             server.serve_forever()
