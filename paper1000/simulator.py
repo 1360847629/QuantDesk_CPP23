@@ -418,6 +418,14 @@ def main():
             if replay:
                 raise
             status = f"waiting: {error}"
+        if args.mode == "run":
+            # Only an allowlisted feed status may leave the private worker.
+            probe = stock_data_probe().get("status")
+            if probe not in ("credentials_missing","fresh","partial_or_stale","http_error","unavailable"):
+                probe = "unknown"
+            print(json.dumps(dict(heartbeat=int(time.time()), feed=probe)), flush=True)
+            time.sleep(30)
+            continue
         first,second = read(db),read(shadow)
         print(json.dumps(dict(version="V2",status="research" if replay else ("retired_pending_close" if second["positions"] else "retired"),comparison_start=start,
                               v1_change=first["equity"]-equity,v1_fees=first["fees"]-fees,
@@ -430,10 +438,7 @@ def main():
                               **{k:v for k,v in second.items() if k!="stats"})),flush=True)
         print(json.dumps(dict(version="V1",heartbeat=int(time.time()), status=status if replay else "retired",
                               source=source, closes=closes, latest_bar_open=latest, reserve=RESERVE, **read(db))), flush=True)
-        if args.mode != "run":
-            break
-        print(json.dumps(dict(version="stock-data-probe", **stock_data_probe())), flush=True)
-        time.sleep(30)
+        break
 
 
 if __name__ == "__main__":
