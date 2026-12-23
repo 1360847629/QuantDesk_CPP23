@@ -1,0 +1,53 @@
+name: V39 full year research
+on:
+  push:
+    branches: [paper-v31-research]
+    paths: ['.github/workflows/v39-full-year.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: v38-coinbase-365d
+          run-id: 50969785683
+          github-token: ${{ github.token }}
+          path: /tmp/history
+      - run: pip install numpy==2.2.6 xgboost==2.1.4 lightgbm==4.6.0 scikit-learn==1.6.1
+      - run: pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - working-directory: paper1000
+        run: |
+          python -m research.ml_returns /tmp/history > /tmp/ml.json
+          cat /tmp/ml.json
+          python -m research.sequence_returns /tmp/history > /tmp/sequence.json
+          cat /tmp/sequence.json
+          python -m research.sequence_returns /tmp/history --ohlcv > /tmp/ohlcv.json
+          cat /tmp/ohlcv.json
+          python -m research.rl_policy /tmp/history > /tmp/rl.json
+          cat /tmp/rl.json
+          python -m research.portfolio /tmp/history > /tmp/portfolio.json
+          cat /tmp/portfolio.json
+          python -m research.walk_forward /tmp/history > /tmp/walk.json
+          cat /tmp/walk.json
+          python -m research.signal_portfolio /tmp/history > /tmp/signal_portfolio.json
+          cat /tmp/signal_portfolio.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v39-full-year-results
+          path: |
+            /tmp/ml.json
+            /tmp/sequence.json
+            /tmp/ohlcv.json
+            /tmp/rl.json
+            /tmp/portfolio.json
+            /tmp/walk.json
+            /tmp/signal_portfolio.json
