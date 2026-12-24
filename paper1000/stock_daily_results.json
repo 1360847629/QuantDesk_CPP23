@@ -1,0 +1,162 @@
+[
+  {
+    "start": "2018-01-02",
+    "end": "2026-12-23",
+    "sessions": 2257,
+    "slippage_bps": 5,
+    "equity": 101547,
+    "net": 1547,
+    "drawdown": 709,
+    "yearly": {
+      "2018": 563,
+      "2019": -45,
+      "2020": 1003,
+      "2021": 182,
+      "2022": -79,
+      "2023": -178,
+      "2024": 183,
+      "2025": 28,
+      "2026": -110
+    },
+    "last_exit": {
+      "equity_momentum": "2024-05-02",
+      "equity_pullback": "2026-11-05"
+    },
+    "strategies": {
+      "equity_momentum": {
+        "fees": 277,
+        "net": 1309,
+        "closed": 129,
+        "wins": 38
+      },
+      "equity_pullback": {
+        "fees": 331,
+        "net": 238,
+        "closed": 145,
+        "wins": 88
+      }
+    },
+    "gross_losses": {
+      "equity_momentum": 2402,
+      "equity_pullback": 2262
+    },
+    "spy_net": 4200
+  },
+  {
+    "start": "2018-01-02",
+    "end": "2026-12-23",
+    "sessions": 2257,
+    "slippage_bps": 15,
+    "equity": 101187,
+    "net": 1187,
+    "drawdown": 732,
+    "yearly": {
+      "2018": 495,
+      "2019": -127,
+      "2020": 948,
+      "2021": 96,
+      "2022": -78,
+      "2023": -245,
+      "2024": 213,
+      "2025": 3,
+      "2026": -118
+    },
+    "last_exit": {
+      "equity_momentum": "2023-12-07",
+      "equity_pullback": "2026-11-05"
+    },
+    "strategies": {
+      "equity_momentum": {
+        "fees": 261,
+        "net": 1119,
+        "closed": 121,
+        "wins": 35
+      },
+      "equity_pullback": {
+        "fees": 332,
+        "net": 68,
+        "closed": 147,
+        "wins": 83
+      }
+    },
+    "gross_losses": {
+      "equity_momentum": 2398,
+      "equity_pullback": 2285
+    },
+    "spy_net": 4190
+  },
+  {
+    "start": "2024-01-02",
+    "end": "2026-12-23",
+    "sessions": 748,
+    "slippage_bps": 5,
+    "equity": 101475,
+    "net": 1475,
+    "drawdown": 469,
+    "yearly": {
+      "2024": 860,
+      "2025": 315,
+      "2026": 300
+    },
+    "last_exit": {
+      "equity_momentum": "2026-12-07",
+      "equity_pullback": "2026-11-05"
+    },
+    "strategies": {
+      "equity_momentum": {
+        "fees": 135,
+        "net": 1051,
+        "closed": 58,
+        "wins": 20
+      },
+      "equity_pullback": {
+        "fees": 140,
+        "net": 424,
+        "closed": 57,
+        "wins": 36
+      }
+    },
+    "gross_losses": {
+      "equity_momentum": 1521,
+      "equity_pullback": 968
+    },
+    "spy_net": 1184
+  },
+  {
+    "start": "2024-01-02",
+    "end": "2026-12-23",
+    "sessions": 748,
+    "slippage_bps": 15,
+    "equity": 101249,
+    "net": 1249,
+    "drawdown": 518,
+    "yearly": {
+      "2024": 786,
+      "2025": 235,
+      "2026": 228
+    },
+    "last_exit": {
+      "equity_momentum": "2026-12-07",
+      "equity_pullback": "2026-11-05"
+    },
+    "strategies": {
+      "equity_momentum": {
+        "fees": 134,
+        "net": 934,
+        "closed": 58,
+        "wins": 19
+      },
+      "equity_pullback": {
+        "fees": 139,
+        "net": 315,
+        "closed": 57,
+        "wins": 36
+      }
+    },
+    "gross_losses": {
+      "equity_momentum": 1593,
+      "equity_pullback": 1007
+    },
+    "spy_net": 1178
+  }
+]
