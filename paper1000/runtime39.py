@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 import adaptive as model
 import simulator
+import crypto391
 
 CRYPTO = ("BTC", "ETH")
 STOCKS = ("AAPL", "NVDA", "MSFT", "TSLA", "AMZN", "AMD")
@@ -124,9 +125,13 @@ def tick(s, t, frames, write):
         bars,bid,ask = fresh[k]
         key = p["key"]
         ratio = bid / p["entry"]
-        if (s["halt"] or key in s["stopped"] or ratio <= .99 or ratio >= 1.02
-                or t-p["entered"] >= 3600 or model.signal(bars,True,k in STOCKS)[0]=="exit"
-                or (key=="mean_reversion" and len(bars)>=20 and bid>=sum(bars[-20:])/20)):
+        if k in CRYPTO:
+            exit_now = crypto391.exit_due(p,t,bid)
+        else:
+            exit_now = (ratio <= .99 or ratio >= 1.02 or t-p["entered"] >= 3600
+                        or model.signal(bars,True,True)[0]=="exit"
+                        or (key=="mean_reversion" and len(bars)>=20 and bid>=sum(bars[-20:])/20))
+        if s["halt"] or key in s["stopped"] or exit_now:
             qty = min(Decimal(p["qty"]), (Decimal(25)/Decimal(str(bid))).quantize(
                 Decimal("0.00000001"),rounding=ROUND_DOWN))
             f = model.sell_fill(qty,p["qty"],p["basis"],bid)
@@ -145,25 +150,33 @@ def tick(s, t, frames, write):
         if (s["halt"] or k in pos or t<s["cooldown"].get(k,0) or ask/bid>1.003
                 or any(t-p["stamp"]>90 for p in pos.values())):
             continue
-        action,key = model.signal(bars,stock=k in STOCKS)
-        if action!="entry_candidate" or not model.entry_allowed(key,s["losses"],s["stopped"]):
+        if k in CRYPTO:
+            candidate = crypto391.entry(bars,t,bid,ask,997)
+            if not candidate:
+                continue
+            key,target = candidate
+        else:
+            action,key = model.signal(bars,stock=True)
+            if action!="entry_candidate":
+                continue
+        if not model.entry_allowed(key,s["losses"],s["stopped"]):
+            continue
+        exposure = sum(p["basis"] for p in pos.values() if p["key"]==key)
+        budget = min(997,2497-exposure-s["losses"][key],
+                     1997+equity(s)-s["baseline"]-sum(p["basis"] for p in pos.values()))
+        if budget < 100:
+            continue
+        if k in CRYPTO and not crypto391.entry(bars,t,bid,ask,budget):
             continue
         snap = model.LedgerSnapshot(s["cash"],-s["losses"][key],equity(s)-s["baseline"],True)
         if not model.check_entry(snap,2497,3,fresh_quote=True)[0]:
-            continue
-        exposure = sum(p["basis"] for p in pos.values() if p["key"]==key)
-        if exposure+2500+s["losses"][key] > 2500:
-            # Size down to remaining worst-case cash loss for this model.
-            budget = 2497-exposure-s["losses"][key]
-        else:
-            budget = 2497
-        budget = min(997,budget,1997+equity(s)-s["baseline"]-sum(p["basis"] for p in pos.values()))
-        if budget < 100:
             continue
         f = model.buy_fill(s["cash"],budget,ask)
         s["cash"] = f["remaining_cash_cents"]
         pos[k] = dict(qty=f["quantity"],basis=f["notional_cents"]+f["fee_cents"],
                       key=key,bid=bid,entry=float(f["price"]),entered=t,stamp=t)
+        if k in CRYPTO:
+            pos[k]["target"] = target
         write(t,k,"buy",key,f)
         s["fills"] += 1
         risk()
@@ -224,8 +237,10 @@ def replay(k,data):
              baseline=10000,day="",fills=0,stopped=[],halt=False,cooldown={})
     def check(t,k,side,key,f):
         require(0<=f.get("notional_cents",f.get("proceeds_cents"))<=2500)
-    for i in range(61,len(times)):
-        window = times[i-61:i]
+    size = crypto391.WINDOW if k in CRYPTO else 61
+    require(len(times)>size)
+    for i in range(size,len(times)):
+        window = times[i-size:i]
         price = data[times[i]]
         tick(s,times[i],{k:([data[x] for x in window],price,price)},check)
         require(0<=s["cash"]<=equity(s))
@@ -256,12 +271,13 @@ def run(directory):
                         checked.add(k)
                     if k in STOCKS and not stock_session(t):
                         continue
-                    times = sorted(data)[-61:]
+                    size = crypto391.WINDOW if k in CRYPTO else 61
+                    times = sorted(data)[-size:]
                     bars = [data[x] for x in times]
                     if (0<bid<=ask and math.isfinite(ask) and stamp>=t and times
                             and times[-1]<=t):
-                        valid = (len(times)==61 and t-times[-1]<=120 and len(set(bars[-5:]))>1
-                                 and times[-1]-times[0] <= (7200 if k in STOCKS else 3600)
+                        valid = (len(times)==size and t-times[-1]<=(120 if k in STOCKS else 0) and len(set(bars[-5:]))>1
+                                 and times[-1]-times[0] <= (7200 if k in STOCKS else (size-1)*60)
                                  and all(math.isfinite(v) and v>0 for v in bars))
                         quotes[k] = (bars if valid else [],bid,ask,stamp)
                 except Exception as error:
