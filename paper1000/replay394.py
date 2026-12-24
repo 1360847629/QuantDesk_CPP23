@@ -100,8 +100,8 @@ class Policy(BasePolicy):
         return bid <= .98*p["entry"] or bid >= p["target"] or t-p["entered"] >= DAY
 
 
-def replay(dataset, signals, spread=5, delay=1):
-    if not 0 <= spread <= 10 or delay not in (1,2):
+def replay(dataset, signals, spread=5, delay=1, *, year_totals=False, entry_prices=None):
+    if not 0 <= spread <= 10 or delay not in (1,2,5):
         raise ValueError("Invalid spread or delay")
     start,end,prices,_ = dataset
     state = dict(cash=100000,initial=100000,positions={},seen={},losses=dict.fromkeys(engine.MODELS,0),
@@ -115,6 +115,11 @@ def replay(dataset, signals, spread=5, delay=1):
         if side == "sell":
             gain = f["realized_cents"]
             exits.append((t,gain))
+            if year_totals:
+                from datetime import datetime, timezone
+                year = datetime.fromtimestamp(t,timezone.utc).year
+                stats[str(year)] += gain
+                stats[str(year)+"_closed"] += 1
             stats[k] += gain
             stats[k+"_exits"] += 1
             stats["wins"] += int(gain>0)
@@ -131,12 +136,13 @@ def replay(dataset, signals, spread=5, delay=1):
         if exits and exits[-1][0] >= decision:
             continue
         fill = decision+delay*60
-        if end-fill < DAY or fill not in prices[k]:
+        entries = prices if entry_prices is None else entry_prices
+        if end-fill < DAY or fill not in entries[k]:
             continue
         for t in range(fill,end+1,60):
-            if t not in prices[k]:
+            if t != fill and t not in prices[k]:
                 continue
-            px = prices[k][t]
+            px = entries[k][t] if t==fill else prices[k][t]
             intent = ("mean_reversion", prices[k][decision]) if t==fill else None
             quote = (intent, px*(1-spread/20000), px*(1+spread/20000))
             engine.tick(state,t,{k:quote},record,TimedPolicy)
