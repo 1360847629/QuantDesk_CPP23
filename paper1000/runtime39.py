@@ -98,7 +98,7 @@ def equity(s):
                            for p in s["positions"].values())
 
 
-def tick(s, t, frames, write):
+def tick(s, t, frames, write, policy=crypto391):
     pos = s["positions"]
     if day(t) != s["day"]:
         s.update(day=day(t), baseline=equity(s), halt=False)
@@ -126,7 +126,7 @@ def tick(s, t, frames, write):
         key = p["key"]
         ratio = bid / p["entry"]
         if k in CRYPTO:
-            exit_now = crypto391.exit_due(p,t,bid)
+            exit_now = policy.exit_due(p,t,bid)
         else:
             exit_now = (ratio <= .99 or ratio >= 1.02 or t-p["entered"] >= 3600
                         or model.signal(bars,True,True)[0]=="exit"
@@ -151,7 +151,7 @@ def tick(s, t, frames, write):
                 or any(t-p["stamp"]>90 for p in pos.values())):
             continue
         if k in CRYPTO:
-            candidate = crypto391.entry(bars,t,bid,ask,997)
+            candidate = policy.entry(bars,t,bid,ask,997)
             if not candidate:
                 continue
             key,target = candidate
@@ -166,7 +166,7 @@ def tick(s, t, frames, write):
                      1997+equity(s)-s["baseline"]-sum(p["basis"] for p in pos.values()))
         if budget < 100:
             continue
-        if k in CRYPTO and not crypto391.entry(bars,t,bid,ask,budget):
+        if k in CRYPTO and not policy.entry(bars,t,bid,ask,budget):
             continue
         snap = model.LedgerSnapshot(s["cash"],-s["losses"][key],equity(s)-s["baseline"],True)
         if not model.check_entry(snap,2497,3,fresh_quote=True)[0]:
