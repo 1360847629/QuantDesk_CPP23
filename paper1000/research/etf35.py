@@ -139,7 +139,7 @@ def replay(prices, rows, mode, cost):
                 drawdown_pct=float(100*dd),trades=trades,wins=wins,stop=stopped)
 
 
-def main():
+def dataset():
     data = {}
     for a in SYMBOLS:
         data[a] = load(a)
@@ -149,6 +149,11 @@ def main():
     if len(dates) < .995*max(map(len,data.values())):
         raise ValueError("insufficient aligned history")
     prices = np.array([[data[a][d] for a in SYMBOLS] for d in dates])
+    return dates, prices
+
+
+def main():
+    dates, prices = dataset()
     rows = decisions(dates, prices)
     for split,lo,hi in [("development","2013","2020"),("holdout","2020","2027")]:
         sample = [r for r in rows if lo<=dates[r[0]][:4]<hi and dates[r[1]][:4]<hi]
