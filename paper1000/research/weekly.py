@@ -42,7 +42,9 @@ def trail(data, asset, t, interval):
     return min(.10, max(.03, 2.5*pstdev(a/b-1 for a,b in zip(x,x[1:]))))
 
 
-def replay(data, times, multiplier, interval=60, regime=False, adaptive=False):
+def replay(data, times, multiplier, interval=60, regime=False, adaptive=False, scaled=False):
+    if scaled and (regime or not adaptive):
+        raise ValueError("Scaled entry uses adaptive exits and replaces the strict filter")
     plans = {a: {"budget": 25} for a in sim.ASSETS}
     with closing(sim.ledger(":memory:")) as db, patch.object(sim, "FEE", sim.FEE*multiplier), patch.object(sim, "SLIP", sim.SLIP*multiplier):
         state = sim.read(db)
@@ -59,6 +61,11 @@ def replay(data, times, multiplier, interval=60, regime=False, adaptive=False):
                 target = leader(data, t, interval)
                 if target and regime and not rising(data, t, interval):
                     target = None
+                if target and not held and scaled:
+                    # Only size at entry. No weekly top-ups or regime-only exits.
+                    if any(t-interval-i*DAY not in data["BTC"] for i in range(120)):
+                        continue
+                    plans[target] = {"budget": 25 if rising(data, t, interval) else 12.50}
                 if target and not held and adaptive:
                     width = trail(data, target, t, interval)
                     if width is None:
