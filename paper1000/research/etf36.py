@@ -5,6 +5,13 @@ from research import etf35 as base
 
 
 def target(x, held, mode, hurdle):
+    if mode == "hybrid":
+        # Separate core lot even when the rotating basket also selects SPY.
+        core = len(base.SYMBOLS)
+        basket = target(x, held, "basket", hurdle)
+        return {core: base.CAP/2, **{j: None if v is None else v/2 for j,v in basket.items()}}
+    if mode == "passive":
+        return {0: base.CAP}
     if mode == "carry":
         pick = base.choose(x,None,hurdle)
         return {} if pick is None else dict([pick])
@@ -25,6 +32,9 @@ def target(x, held, mode, hurdle):
 
 
 def replay(prices, rows, mode, m):
+    if mode == "hybrid":
+        assert prices.shape[1] == len(base.SYMBOLS) and base.SYMBOLS[0] == "SPY"
+        prices = np.column_stack([prices,prices[:,0]])
     fee, slip = m*.001, m*.0005
     buy = (1+slip)*(1+fee)
     sell = (1-slip)*(1-fee)
