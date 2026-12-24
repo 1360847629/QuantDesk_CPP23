@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import sys
 
-import simulator
+import runtime39
 
 
 def run():
@@ -13,9 +13,9 @@ def run():
         raise SystemExit("Attach a Railway volume at /data before starting")
     with (directory / "paper1000.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        sys.argv = ["simulator.py", "run", "--directory", str(directory)]
-        simulator.main()
+        runtime39.run(directory)
 
 
 if __name__ == "__main__":
     run()
+
