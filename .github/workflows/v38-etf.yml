@@ -1,0 +1,27 @@
+name: V3.8 ETF dynamic allocation
+on:
+  push:
+    branches: [paper-v31-research]
+    paths: ['.github/workflows/v38-etf.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==2.2.6 scikit-learn==1.6.1
+      - working-directory: paper1000
+        run: |
+          python -m unittest research.test_etf35 research.test_etf36 research.test_etf37 research.test_etf38
+          python -u -m research.etf38

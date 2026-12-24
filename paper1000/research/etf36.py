@@ -5,6 +5,14 @@ from research import etf35 as base
 
 
 def target(x, held, mode, hurdle):
+    if mode in ("dynamic", "fixed50", "fixed75"):
+        # Each core lot starts with $6.25. Retained lots drift with returns.
+        # One quarter remains dedicated to rotation. Idle lots earn no interest.
+        core = len(base.SYMBOLS)
+        count = {"fixed50": 2, "fixed75": 3}.get(mode, 1+int(x[0,5]>0)+int(x[0,2]>0))
+        basket = target(x, held, "basket", hurdle)
+        return {**{core+i: base.CAP/4 for i in range(count)},
+                **{j: None if v is None else v/4 for j,v in basket.items()}}
     if mode == "hybrid":
         # Separate core lot even when the rotating basket also selects SPY.
         core = len(base.SYMBOLS)
@@ -32,9 +40,10 @@ def target(x, held, mode, hurdle):
 
 
 def replay(prices, rows, mode, m):
-    if mode == "hybrid":
+    if mode in ("hybrid","dynamic","fixed50","fixed75"):
         assert prices.shape[1] == len(base.SYMBOLS) and base.SYMBOLS[0] == "SPY"
-        prices = np.column_stack([prices,prices[:,0]])
+        copies = 1 if mode == "hybrid" else 3
+        prices = np.column_stack([prices]+[prices[:,0]]*copies)
     fee, slip = m*.001, m*.0005
     buy = (1+slip)*(1+fee)
     sell = (1-slip)*(1-fee)
