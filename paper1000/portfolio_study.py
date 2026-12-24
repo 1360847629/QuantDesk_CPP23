@@ -38,7 +38,7 @@ def targets(h,stocks=STOCKS):
             "S9":regime}
 
 
-def schedule(data,stocks=STOCKS):
+def schedule(data,stocks=STOCKS,selector=targets):
     days = sorted(data["SPY"])
     if set(data)!=set(UNIVERSE) or any(sorted(d)!=days for d in data.values()):
         raise ValueError("Missing session or symbol")
@@ -49,7 +49,7 @@ def schedule(data,stocks=STOCKS):
     plan = {}
     for i,day in enumerate(days):
         if day>="2018-01-01" and (not i or day[:7]!=days[i-1][:7]):
-            plan[day] = targets(h,stocks)
+            plan[day] = selector(h,stocks)
         for k in data:
             h[k].append(data[k][day][1])
     return plan
