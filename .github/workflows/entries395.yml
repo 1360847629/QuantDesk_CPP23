@@ -1,0 +1,27 @@
+name: Coinbase entry timing check
+on:
+  push:
+    branches: [paper-v395-research]
+    paths: ['paper1000/minutes395.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  timing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: research395-public-candles
+          run-id: 51629710276
+          github-token: ${{ github.token }}
+      - run: python3 paper1000/minutes395.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: research395-entry-prices
+          path: entries395.json
+          retention-days: 7
