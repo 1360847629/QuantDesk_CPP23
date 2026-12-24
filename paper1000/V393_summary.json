@@ -1,0 +1,110 @@
+[
+  {
+    "rule": "weekly",
+    "spread": 0,
+    "profitable": 1,
+    "median": {
+      "net": -43,
+      "closed": 11,
+      "drawdown": 160,
+      "without_best": -90,
+      "late": -35
+    }
+  },
+  {
+    "rule": "weekly",
+    "spread": 5,
+    "profitable": 1,
+    "median": {
+      "net": -46,
+      "closed": 11,
+      "drawdown": 162,
+      "without_best": -94,
+      "late": -38
+    }
+  },
+  {
+    "rule": "weekly",
+    "spread": 10,
+    "profitable": 1,
+    "median": {
+      "net": -53,
+      "closed": 11,
+      "drawdown": 165,
+      "without_best": -97,
+      "late": -38
+    }
+  },
+  {
+    "rule": "steady",
+    "spread": 0,
+    "profitable": 0,
+    "median": {
+      "net": -127,
+      "closed": 8,
+      "drawdown": 192,
+      "without_best": -165,
+      "late": -81
+    }
+  },
+  {
+    "rule": "steady",
+    "spread": 5,
+    "profitable": 0,
+    "median": {
+      "net": -131,
+      "closed": 8,
+      "drawdown": 194,
+      "without_best": -168,
+      "late": -83
+    }
+  },
+  {
+    "rule": "steady",
+    "spread": 10,
+    "profitable": 0,
+    "median": {
+      "net": -135,
+      "closed": 8,
+      "drawdown": 200,
+      "without_best": -172,
+      "late": -84
+    }
+  },
+  {
+    "rule": "pullback",
+    "spread": 0,
+    "profitable": 1,
+    "median": {
+      "net": -27,
+      "closed": 3,
+      "drawdown": 119,
+      "without_best": -58,
+      "late": 0
+    }
+  },
+  {
+    "rule": "pullback",
+    "spread": 5,
+    "profitable": 1,
+    "median": {
+      "net": -30,
+      "closed": 3,
+      "drawdown": 120,
+      "without_best": -59,
+      "late": 0
+    }
+  },
+  {
+    "rule": "pullback",
+    "spread": 10,
+    "profitable": 1,
+    "median": {
+      "net": -30,
+      "closed": 3,
+      "drawdown": 121,
+      "without_best": -60,
+      "late": 0
+    }
+  }
+]
