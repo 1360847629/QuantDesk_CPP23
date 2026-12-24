@@ -55,7 +55,7 @@ def schedule(data,stocks=STOCKS,selector=targets):
     return plan
 
 
-def run(data,plan,rules,slip=5,start="2018-01-01",passive=None):
+def run(data,plan,rules,slip=5,start="2018-01-01",passive=None,*,split=False,trail=False,half=False):
     days = sorted(d for d in data["SPY"] if d>=start)
     if len(days)<2 or days[0] not in plan:
         raise ValueError("Start on a month boundary")
@@ -66,37 +66,56 @@ def run(data,plan,rules,slip=5,start="2018-01-01",passive=None):
     yearly = Counter()
     dd = 0
     halt = False
-    wanted = dict.fromkeys(rules,None)
+    wanted = {}
     for day in days:
         def equity(field):
             return cash+sum(int(Decimal(p["qty"])*Decimal(str(data[p["symbol"]][day][field]))*100)
                             for p in pos.values())
         if day in plan:
-            wanted = {r:passive or plan[day][r] for r in rules}
+            wanted = {}
+            for r in rules:
+                if split and r=="S4":
+                    for symbol in plan[day]["leaders"]:
+                        wanted[(r,symbol)] = symbol
+                else:
+                    wanted[(r,None)] = passive or plan[day][r]
         final = day==days[-1]
         halt |= equity(0)<=prev-2000
-        for r,p in list(pos.items()):
-            if final or halt or wanted[r]!=p["symbol"]:
+        blocked = set()
+        for slot,p in list(pos.items()):
+            r = slot[0]
+            if p["stop"]:
+                blocked.add(p["symbol"])
+            if final or halt or p["stop"] or wanted.get(slot)!=p["symbol"]:
                 received,fee = sale(p,data[p["symbol"]][day][0],slip)
                 pnl = received-p["basis"]
                 stats[r].update(net=pnl,loss=max(0,-pnl),fees=fee,trades=1)
                 cash += received
-                del pos[r]
+                del pos[slot]
                 halt |= equity(0)<=prev-2000
         if day in plan and not halt and not final:
-            for r,k in wanted.items():
-                if k is None or r in pos:
+            for slot,k in wanted.items():
+                r = slot[0]
+                if k is None or slot in pos or k in blocked:
                     continue
                 # Full-loss reservation, including open holdings and fees.
                 loss = stats[r]["loss"]
-                size = min(497,2497-loss,1997+cash-prev,cash-3)
+                reserved = sum(p["basis"] for key,p in pos.items() if key[0]==r)
+                limit = 248 if (split or half) and r=="S4" else 497
+                size = min(limit,2497-loss-reserved,1997+cash-prev,cash-3)
                 snap = adaptive.LedgerSnapshot(cash,-loss,equity(0)-prev,True)
                 if size<100 or not adaptive.check_entry(snap,size,3,fresh_quote=True)[0]:
                     continue
                 f = adaptive.buy_fill(cash,size,data[k][day][0],slip_bps=slip)
-                pos[r] = dict(symbol=k,qty=f["quantity"],basis=cash-f["remaining_cash_cents"])
+                pos[slot] = dict(symbol=k,stop=False,high=data[k][day][0],qty=f["quantity"],basis=cash-f["remaining_cash_cents"])
                 cash = f["remaining_cash_cents"]
                 stats[r]["fees"] += f["fee_cents"]
+        if trail:
+            for slot,p in pos.items():
+                if slot[0]=="S4":
+                    price = data[p["symbol"]][day][1]
+                    p["high"] = max(p["high"],price)
+                    p["stop"] = price <= .85*p["high"]
         close = equity(1)
         halt = close<=prev-2000
         returns.append(close/prev-1)
@@ -116,7 +135,7 @@ def study(data):
     report = {}
     for start in ("2018","2024"):
         for slip in (5,15):
-            def evaluate(rules,passive=None):
+            def evaluate(rules,passive=None,*,split=False,trail=False,half=False):
                 return run(data,plan,rules,slip,start+"-01-01",passive)
             row = {r:evaluate((r,)) for r in RULES}
             row["combined"] = evaluate(RULES)
