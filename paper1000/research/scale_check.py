@@ -18,7 +18,7 @@ def compare(data, start, end, step, name):
             print("RESULT", name, mode, cost, json.dumps(result, allow_nan=False), flush=True)
 
 
-if __name__ == "__main__":
+def main(compare=compare):
     period = sys.argv[1]
     if period == "minute":
         data = {a:v3.load(Path("/tmp/history")/(a+".json")) for a in sim.ASSETS}
@@ -34,3 +34,7 @@ if __name__ == "__main__":
             rows = history.collect(a,start-121*weekly.DAY,end,3600)
             data[a] = {r[0]+3600:r[4] for r in rows if r[5]>0}
         compare(data,start,end,3600,period)
+
+
+if __name__ == "__main__":
+    main()
