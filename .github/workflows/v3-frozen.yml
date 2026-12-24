@@ -1,0 +1,36 @@
+name: V3 frozen historical validation
+on:
+  push:
+    branches: [paper-v31-research]
+    paths: ['.github/workflows/v3-frozen.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8338d1520cabac98b7412ba8258f546a349179a2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - working-directory: paper1000
+        run: |
+          python -m unittest research.test_regime research.test_weekly research.test_v3
+          python -u - <<'PY'
+          import json, hashlib
+          from research.regime_check import utc, run, history, weekly, sim
+          dates = list(map(utc, ['2020-01-01','2021-01-01','2022-01-01','2022-09-01']))
+          data = {}
+          for asset in sim.ASSETS:
+              rows = history.collect(asset, dates[0]-121*weekly.DAY, dates[-1], 3600)
+              data[asset] = {r[0]+3600:r[4] for r in rows if r[5]>0}
+              print("INPUT",asset,len(data[asset]),hashlib.sha256(json.dumps(rows).encode()).hexdigest())
+          for start,end,label in [(dates[0],dates[-1],"continuous"),*zip(dates,dates[1:],["2020","2021","2022-Jan-Aug"])]:
+              print("CASH",label,"zero interest, zero pnl")
+              run(data,3600,start,end,label)
+          PY
