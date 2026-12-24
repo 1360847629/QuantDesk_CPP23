@@ -1,0 +1,21 @@
+name: Daily equity research data
+on:
+  push:
+    branches: [stock-daily-research]
+    paths: ['paper1000/stock_bars.py', '.github/workflows/stock-daily.yml']
+permissions:
+  contents: read
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 paper1000/stock_bars.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-equity-bars
+          path: daily_equities.json
+          retention-days: 1
