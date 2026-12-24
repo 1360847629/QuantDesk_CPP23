@@ -1,0 +1,36 @@
+name: V3 regime comparison
+on:
+  push:
+    branches: [paper-v31-research]
+    paths: ['.github/workflows/v3-regime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        mode: [hourly, reused]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        if: matrix.mode == 'reused'
+        with:
+          name: v38-coinbase-365d
+          run-id: 50969785683
+          github-token: ${{ github.token }}
+          path: /tmp/history
+      - working-directory: paper1000
+        run: |
+          python -m unittest research.test_regime research.test_weekly research.test_v3
+          if [ "${{ matrix.mode }}" = hourly ]; then
+            python -m research.regime_check hourly
+          else
+            python -m research.regime_check /tmp/history
+          fi

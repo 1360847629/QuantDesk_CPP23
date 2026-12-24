@@ -7,11 +7,11 @@ import urllib.request
 import urllib.parse
 from pathlib import Path
 
-def collect(asset, start, end):
+def collect(asset, start, end, interval=60):
     rows = {}
-    for lo in range(start, end, 299*60):
-        hi = min(end, lo+299*60)
-        params = urllib.parse.urlencode(dict(granularity=60,
+    for lo in range(start, end, 299*interval):
+        hi = min(end, lo+299*interval)
+        params = urllib.parse.urlencode(dict(granularity=interval,
             start=dt.datetime.fromtimestamp(lo,dt.timezone.utc).isoformat(),
             end=dt.datetime.fromtimestamp(hi,dt.timezone.utc).isoformat()))
         url = f"https://api.exchange.coinbase.com/products/{asset}-USD/candles?"+params
@@ -27,7 +27,7 @@ def collect(asset, start, end):
                 time.sleep(2**attempt)
         for row in batch:
             t,low,high,opening,close,volume=row
-            if lo<=t<hi and t%60==0 and 0<low<=min(opening,close)<=max(opening,close)<=high and volume>=0:
+            if lo<=t<hi and t%interval==0 and 0<low<=min(opening,close)<=max(opening,close)<=high and volume>=0:
                 if t in rows and rows[t]!=row:
                     raise ValueError("Conflicting candle")
                 rows[t]=row
@@ -54,3 +54,4 @@ def main():
     print(json.dumps(manifest))
 if __name__=="__main__":
     main()
+
