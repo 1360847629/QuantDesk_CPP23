@@ -1,0 +1,228 @@
+{
+  "earlier": [
+    {
+      "benchmark": {
+        "rule": "strength_14",
+        "minutes": 60,
+        "spread": 5,
+        "net": 409,
+        "closed": 50,
+        "fees": 122,
+        "gross_loss": 1896,
+        "drawdown": 559,
+        "sharpe": 0.369,
+        "profit_factor": 1.216,
+        "without_best": 185,
+        "missed_entries": 0,
+        "missing_marks": 0
+      },
+      "confirmed": {
+        "rule": "strength_14",
+        "minutes": 60,
+        "spread": 5,
+        "net": 835,
+        "closed": 44,
+        "fees": 107,
+        "gross_loss": 1826,
+        "drawdown": 486,
+        "sharpe": 0.72,
+        "profit_factor": 1.457,
+        "without_best": 452,
+        "missed_entries": 0,
+        "missing_marks": 0
+      },
+      "delta": 426,
+      "delta_band": [
+        -446,
+        1384
+      ]
+    },
+    {
+      "benchmark": {
+        "rule": "strength_14",
+        "minutes": 60,
+        "spread": 10,
+        "net": 405,
+        "closed": 50,
+        "fees": 122,
+        "gross_loss": 1888,
+        "drawdown": 557,
+        "sharpe": 0.366,
+        "profit_factor": 1.215,
+        "without_best": 182,
+        "missed_entries": 0,
+        "missing_marks": 0
+      },
+      "confirmed": {
+        "rule": "strength_14",
+        "minutes": 60,
+        "spread": 10,
+        "net": 854,
+        "closed": 44,
+        "fees": 107,
+        "gross_loss": 1809,
+        "drawdown": 466,
+        "sharpe": 0.731,
+        "profit_factor": 1.472,
+        "without_best": 466,
+        "missed_entries": 0,
+        "missing_marks": 0
+      },
+      "delta": 449,
+      "delta_band": [
+        -419,
+        1410
+      ]
+    }
+  ],
+  "recent": [
+    {
+      "benchmark": {
+        "rule": "strength_14",
+        "minutes": 60,
+        "spread": 5,
+        "net": 480,
+        "closed": 11,
+        "fees": 30,
+        "gross_loss": 81,
+        "drawdown": 199,
+        "sharpe": 1.403,
+        "profit_factor": 6.926,
+        "without_best": 168,
+        "missed_entries": 0,
+        "missing_marks": 22
+      },
+      "confirmed": {
+        "rule": "strength_14",
+        "minutes": 60,
+        "spread": 5,
+        "net": 292,
+        "closed": 10,
+        "fees": 26,
+        "gross_loss": 153,
+        "drawdown": 204,
+        "sharpe": 0.869,
+        "profit_factor": 2.908,
+        "without_best": 30,
+        "missed_entries": 0,
+        "missing_marks": 16
+      },
+      "delta": -188,
+      "delta_band": [
+        -528,
+        112
+      ]
+    },
+    {
+      "benchmark": {
+        "rule": "strength_14",
+        "minutes": 60,
+        "spread": 10,
+        "net": 473,
+        "closed": 11,
+        "fees": 30,
+        "gross_loss": 83,
+        "drawdown": 201,
+        "sharpe": 1.384,
+        "profit_factor": 6.699,
+        "without_best": 162,
+        "missed_entries": 0,
+        "missing_marks": 22
+      },
+      "confirmed": {
+        "rule": "strength_14",
+        "minutes": 60,
+        "spread": 10,
+        "net": 288,
+        "closed": 10,
+        "fees": 26,
+        "gross_loss": 155,
+        "drawdown": 204,
+        "sharpe": 0.859,
+        "profit_factor": 2.858,
+        "without_best": 26,
+        "missed_entries": 0,
+        "missing_marks": 16
+      },
+      "delta": -185,
+      "delta_band": [
+        -521,
+        110
+      ]
+    },
+    {
+      "benchmark": {
+        "rule": "strength_14",
+        "minutes": 1,
+        "spread": 5,
+        "net": 484,
+        "closed": 11,
+        "fees": 30,
+        "gross_loss": 93,
+        "drawdown": 218,
+        "sharpe": 1.409,
+        "profit_factor": 6.204,
+        "without_best": 176,
+        "missed_entries": 0,
+        "missing_marks": 420
+      },
+      "confirmed": {
+        "rule": "strength_14",
+        "minutes": 1,
+        "spread": 5,
+        "net": 272,
+        "closed": 10,
+        "fees": 26,
+        "gross_loss": 175,
+        "drawdown": 233,
+        "sharpe": 0.813,
+        "profit_factor": 2.554,
+        "without_best": 13,
+        "missed_entries": 0,
+        "missing_marks": 413
+      },
+      "delta": -212,
+      "delta_band": [
+        -623,
+        141
+      ]
+    },
+    {
+      "benchmark": {
+        "rule": "strength_14",
+        "minutes": 1,
+        "spread": 10,
+        "net": 334,
+        "closed": 11,
+        "fees": 29,
+        "gross_loss": 180,
+        "drawdown": 261,
+        "sharpe": 1.01,
+        "profit_factor": 2.856,
+        "without_best": 27,
+        "missed_entries": 0,
+        "missing_marks": 418
+      },
+      "confirmed": {
+        "rule": "strength_14",
+        "minutes": 1,
+        "spread": 10,
+        "net": 267,
+        "closed": 10,
+        "fees": 26,
+        "gross_loss": 177,
+        "drawdown": 233,
+        "sharpe": 0.799,
+        "profit_factor": 2.508,
+        "without_best": 8,
+        "missed_entries": 0,
+        "missing_marks": 413
+      },
+      "delta": -67,
+      "delta_band": [
+        -309,
+        175
+      ]
+    }
+  ]
+}
