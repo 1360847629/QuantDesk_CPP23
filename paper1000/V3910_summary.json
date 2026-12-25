@@ -1,0 +1,510 @@
+{
+  "earlier": [
+    {
+      "cadence_hours": 24,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.889,
+        1.613
+      ],
+      "rule": "strength_14",
+      "minutes": 60,
+      "spread": 5,
+      "net": 409,
+      "closed": 50,
+      "fees": 122,
+      "gross_loss": 1896,
+      "drawdown": 559,
+      "sharpe": 0.369,
+      "profit_factor": 1.216,
+      "without_best": 185,
+      "missed_entries": 0,
+      "missing_marks": 0
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.889,
+        1.602
+      ],
+      "rule": "strength_14",
+      "minutes": 60,
+      "spread": 10,
+      "net": 405,
+      "closed": 50,
+      "fees": 122,
+      "gross_loss": 1888,
+      "drawdown": 557,
+      "sharpe": 0.366,
+      "profit_factor": 1.215,
+      "without_best": 182,
+      "missed_entries": 0,
+      "missing_marks": 0
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.867,
+        1.649
+      ],
+      "rule": "strength_7",
+      "minutes": 60,
+      "spread": 5,
+      "net": 414,
+      "closed": 79,
+      "fees": 193,
+      "gross_loss": 1960,
+      "drawdown": 617,
+      "sharpe": 0.41,
+      "profit_factor": 1.211,
+      "without_best": 221,
+      "missed_entries": 0,
+      "missing_marks": 0
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.861,
+        1.642
+      ],
+      "rule": "strength_7",
+      "minutes": 60,
+      "spread": 10,
+      "net": 411,
+      "closed": 79,
+      "fees": 192,
+      "gross_loss": 1949,
+      "drawdown": 608,
+      "sharpe": 0.407,
+      "profit_factor": 1.211,
+      "without_best": 219,
+      "missed_entries": 0,
+      "missing_marks": 0
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.715,
+        1.841
+      ],
+      "rule": "strength_14",
+      "minutes": 60,
+      "spread": 5,
+      "net": 681,
+      "closed": 55,
+      "fees": 129,
+      "gross_loss": 2030,
+      "drawdown": 658,
+      "sharpe": 0.596,
+      "profit_factor": 1.335,
+      "without_best": 405,
+      "missed_entries": 0,
+      "missing_marks": 0
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.734,
+        1.821
+      ],
+      "rule": "strength_14",
+      "minutes": 60,
+      "spread": 10,
+      "net": 652,
+      "closed": 55,
+      "fees": 129,
+      "gross_loss": 2036,
+      "drawdown": 662,
+      "sharpe": 0.572,
+      "profit_factor": 1.32,
+      "without_best": 379,
+      "missed_entries": 0,
+      "missing_marks": 0
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.907,
+        1.54
+      ],
+      "rule": "strength_7",
+      "minutes": 60,
+      "spread": 5,
+      "net": 339,
+      "closed": 85,
+      "fees": 197,
+      "gross_loss": 2028,
+      "drawdown": 567,
+      "sharpe": 0.326,
+      "profit_factor": 1.167,
+      "without_best": 90,
+      "missed_entries": 0,
+      "missing_marks": 0
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 7,
+      "sharpe_band": [
+        -1.058,
+        1.39
+      ],
+      "rule": "strength_7",
+      "minutes": 60,
+      "spread": 10,
+      "net": 167,
+      "closed": 80,
+      "fees": 185,
+      "gross_loss": 2005,
+      "drawdown": 582,
+      "sharpe": 0.165,
+      "profit_factor": 1.083,
+      "without_best": -77,
+      "missed_entries": 0,
+      "missing_marks": 0
+    }
+  ],
+  "recent": [
+    {
+      "cadence_hours": 24,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.066,
+        2.633
+      ],
+      "rule": "strength_14",
+      "minutes": 60,
+      "spread": 5,
+      "net": 480,
+      "closed": 11,
+      "fees": 30,
+      "gross_loss": 81,
+      "drawdown": 199,
+      "sharpe": 1.403,
+      "profit_factor": 6.926,
+      "without_best": 168,
+      "missed_entries": 0,
+      "missing_marks": 22
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.084,
+        2.618
+      ],
+      "rule": "strength_14",
+      "minutes": 60,
+      "spread": 10,
+      "net": 473,
+      "closed": 11,
+      "fees": 30,
+      "gross_loss": 83,
+      "drawdown": 201,
+      "sharpe": 1.384,
+      "profit_factor": 6.699,
+      "without_best": 162,
+      "missed_entries": 0,
+      "missing_marks": 22
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.135,
+        2.62
+      ],
+      "rule": "strength_14",
+      "minutes": 1,
+      "spread": 5,
+      "net": 484,
+      "closed": 11,
+      "fees": 30,
+      "gross_loss": 93,
+      "drawdown": 218,
+      "sharpe": 1.409,
+      "profit_factor": 6.204,
+      "without_best": 176,
+      "missed_entries": 0,
+      "missing_marks": 420
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.552,
+        2.443
+      ],
+      "rule": "strength_14",
+      "minutes": 1,
+      "spread": 10,
+      "net": 334,
+      "closed": 11,
+      "fees": 29,
+      "gross_loss": 180,
+      "drawdown": 261,
+      "sharpe": 1.01,
+      "profit_factor": 2.856,
+      "without_best": 27,
+      "missed_entries": 0,
+      "missing_marks": 418
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.105,
+        2.413
+      ],
+      "rule": "strength_7",
+      "minutes": 60,
+      "spread": 5,
+      "net": 424,
+      "closed": 19,
+      "fees": 50,
+      "gross_loss": 286,
+      "drawdown": 199,
+      "sharpe": 1.268,
+      "profit_factor": 2.483,
+      "without_best": 124,
+      "missed_entries": 0,
+      "missing_marks": 19
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.137,
+        2.401
+      ],
+      "rule": "strength_7",
+      "minutes": 60,
+      "spread": 10,
+      "net": 417,
+      "closed": 19,
+      "fees": 50,
+      "gross_loss": 288,
+      "drawdown": 201,
+      "sharpe": 1.249,
+      "profit_factor": 2.448,
+      "without_best": 117,
+      "missed_entries": 0,
+      "missing_marks": 19
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.574,
+        2.31
+      ],
+      "rule": "strength_7",
+      "minutes": 1,
+      "spread": 5,
+      "net": 352,
+      "closed": 19,
+      "fees": 50,
+      "gross_loss": 336,
+      "drawdown": 275,
+      "sharpe": 1.053,
+      "profit_factor": 2.048,
+      "without_best": 61,
+      "missed_entries": 0,
+      "missing_marks": 416
+    },
+    {
+      "cadence_hours": 24,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.601,
+        2.287
+      ],
+      "rule": "strength_7",
+      "minutes": 1,
+      "spread": 10,
+      "net": 342,
+      "closed": 19,
+      "fees": 50,
+      "gross_loss": 339,
+      "drawdown": 279,
+      "sharpe": 1.025,
+      "profit_factor": 2.009,
+      "without_best": 51,
+      "missed_entries": 0,
+      "missing_marks": 416
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.475,
+        1.885
+      ],
+      "rule": "strength_14",
+      "minutes": 60,
+      "spread": 5,
+      "net": 268,
+      "closed": 13,
+      "fees": 34,
+      "gross_loss": 278,
+      "drawdown": 184,
+      "sharpe": 0.781,
+      "profit_factor": 1.964,
+      "without_best": 6,
+      "missed_entries": 1,
+      "missing_marks": 20
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.49,
+        1.866
+      ],
+      "rule": "strength_14",
+      "minutes": 60,
+      "spread": 10,
+      "net": 262,
+      "closed": 13,
+      "fees": 34,
+      "gross_loss": 281,
+      "drawdown": 186,
+      "sharpe": 0.765,
+      "profit_factor": 1.932,
+      "without_best": 1,
+      "missed_entries": 1,
+      "missing_marks": 20
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.559,
+        1.877
+      ],
+      "rule": "strength_14",
+      "minutes": 1,
+      "spread": 5,
+      "net": 249,
+      "closed": 13,
+      "fees": 34,
+      "gross_loss": 286,
+      "drawdown": 208,
+      "sharpe": 0.728,
+      "profit_factor": 1.871,
+      "without_best": -12,
+      "missed_entries": 0,
+      "missing_marks": 419
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 14,
+      "sharpe_band": [
+        -0.588,
+        1.861
+      ],
+      "rule": "strength_14",
+      "minutes": 1,
+      "spread": 10,
+      "net": 241,
+      "closed": 13,
+      "fees": 34,
+      "gross_loss": 291,
+      "drawdown": 209,
+      "sharpe": 0.706,
+      "profit_factor": 1.828,
+      "without_best": -19,
+      "missed_entries": 0,
+      "missing_marks": 419
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.314,
+        2.044
+      ],
+      "rule": "strength_7",
+      "minutes": 60,
+      "spread": 5,
+      "net": 342,
+      "closed": 22,
+      "fees": 55,
+      "gross_loss": 336,
+      "drawdown": 201,
+      "sharpe": 0.964,
+      "profit_factor": 2.018,
+      "without_best": 52,
+      "missed_entries": 0,
+      "missing_marks": 21
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.342,
+        2.017
+      ],
+      "rule": "strength_7",
+      "minutes": 60,
+      "spread": 10,
+      "net": 332,
+      "closed": 22,
+      "fees": 55,
+      "gross_loss": 341,
+      "drawdown": 202,
+      "sharpe": 0.936,
+      "profit_factor": 1.974,
+      "without_best": 43,
+      "missed_entries": 0,
+      "missing_marks": 21
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.332,
+        2.022
+      ],
+      "rule": "strength_7",
+      "minutes": 1,
+      "spread": 5,
+      "net": 336,
+      "closed": 22,
+      "fees": 55,
+      "gross_loss": 326,
+      "drawdown": 223,
+      "sharpe": 0.944,
+      "profit_factor": 2.031,
+      "without_best": 46,
+      "missed_entries": 0,
+      "missing_marks": 418
+    },
+    {
+      "cadence_hours": 6,
+      "hold_days": 7,
+      "sharpe_band": [
+        -0.377,
+        1.984
+      ],
+      "rule": "strength_7",
+      "minutes": 1,
+      "spread": 10,
+      "net": 322,
+      "closed": 22,
+      "fees": 54,
+      "gross_loss": 333,
+      "drawdown": 225,
+      "sharpe": 0.904,
+      "profit_factor": 1.967,
+      "without_best": 33,
+      "missed_entries": 0,
+      "missing_marks": 418
+    }
+  ]
+}

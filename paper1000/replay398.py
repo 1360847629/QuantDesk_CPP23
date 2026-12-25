@@ -50,7 +50,7 @@ class Policy:
         return bid<=.9*p["entry"] or t>=p["target"] or p["entered"]==0
 
 
-def simulate(data,events,rule,spread=5,step=HOUR,cut=None,begin=None,*,policy=Policy):
+def simulate(data,events,rule,spread=5,step=HOUR,cut=None,begin=None,*,policy=Policy,observe=None):
     start,end,minutes,hours = data
     if step not in (HOUR,60) or spread not in (5,10):
         raise ValueError("Invalid grid or spread")
@@ -104,6 +104,8 @@ def simulate(data,events,rule,spread=5,step=HOUR,cut=None,begin=None,*,policy=Po
         if state["positions"]:
             raise ValueError("Missing exit")
     net = state["cash"]-100000
+    if observe is not None:
+        observe(start,end,marks)
     losses = -sum(min(v,0) for v in gains)
     if net!=sum(gains) or losses!=sum(state["losses"].values()):
         raise ValueError("Ledger mismatch")
