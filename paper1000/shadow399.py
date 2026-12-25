@@ -62,8 +62,10 @@ def quotes():
     return out
 
 
-def open_study(directory):
-    path = directory/"shadow399.sqlite"
+def open_study(directory, version="399"):
+    if version not in ("399","3911"):
+        raise ValueError("study")
+    path = directory/f"shadow{version}.sqlite"
     if path.is_symlink():
         raise ValueError("path")
     fd = os.open(path,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
@@ -134,13 +136,15 @@ def advance(db,now,prices,signal=None):
     return "complete" if s["complete"] else "ready"
 
 
-def run(directory):
+def run(directory, version="399", selector=choose):
+    label = "Shadow"+version
+    delay = 10 if version=="399" else 20
     db = None
     t = next_check = 0
     while True:
         try:
             if db is None:
-                db = open_study(directory)
+                db = open_study(directory,version)
             now = int(time.time())
             t = now//H*H
             signal = None
@@ -148,15 +152,15 @@ def run(directory):
                 # Probe historical coverage on startup and at daily decision time.
                 decision = t if t%D==0 and now-t<300 else t//D*D
                 try:
-                    candidate = choose(history(decision),decision)
+                    candidate = selector(history(decision),decision)
                 except Exception as exc:
-                    print("Shadow399 coverage pending "+type(exc).__name__,flush=True)
+                    print(label+" coverage pending "+type(exc).__name__,flush=True)
                     if now-t<300 and t%D==0 and now-t<220:
                         time.sleep(30)
                         continue
                     candidate = None
                 else:
-                    print("Shadow399 coverage verified",flush=True)
+                    print(label+" coverage verified",flush=True)
                 if decision==t and now-t<300:
                     signal = candidate
                 next_check = (t//D+1)*D
@@ -166,13 +170,13 @@ def run(directory):
                 next_check=0
                 continue
             status = advance(db,now,live,signal)
-            print("Shadow399 "+status,flush=True)
+            print(label+" "+status,flush=True)
             if status=="complete":
                 db.close()
                 return
-            time.sleep(max(1,t+H+10-time.time()))
+            time.sleep(max(1,t+H+delay-time.time()))
         except Exception as exc:
             if t%D==0:
                 next_check=0
-            print("Shadow399 waiting "+type(exc).__name__,flush=True)
+            print(label+" waiting "+type(exc).__name__,flush=True)
             time.sleep(60)
