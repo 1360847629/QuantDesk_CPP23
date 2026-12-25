@@ -100,7 +100,7 @@ class Policy(BasePolicy):
         return bid <= .98*p["entry"] or bid >= p["target"] or t-p["entered"] >= DAY
 
 
-def replay(dataset, signals, spread=5, delay=1, *, year_totals=False, entry_prices=None):
+def replay(dataset, signals, spread=5, delay=1, *, year_totals=False, entry_prices=None, observe=None):
     if not 0 <= spread <= 10 or delay not in (1,2,5):
         raise ValueError("Invalid spread or delay")
     start,end,prices,_ = dataset
@@ -147,6 +147,8 @@ def replay(dataset, signals, spread=5, delay=1, *, year_totals=False, entry_pric
             quote = (intent, px*(1-spread/20000), px*(1+spread/20000))
             engine.tick(state,t,{k:quote},record,TimedPolicy)
             equity = engine.equity(state)
+            if observe is not None:
+                observe(t, equity)
             peak = max(peak,equity)
             stats["drawdown"] = max(stats["drawdown"],peak-equity)
             if not state["positions"]:
@@ -170,3 +172,4 @@ if __name__ == "__main__":
         for spread,delay in ((5,1),(10,1),(0,1),(5,2)):
             print(json.dumps(dict(relative=relative,wait=wait,signals=len(signals),
                                   **replay(data,signals,spread,delay))),flush=True)
+
