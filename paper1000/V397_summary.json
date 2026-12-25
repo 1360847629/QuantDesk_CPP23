@@ -1,0 +1,236 @@
+{
+  "earlier": [
+    {
+      "minutes": 60,
+      "spread": 5,
+      "net": -54,
+      "closed": 155,
+      "fees": 354,
+      "drawdown": 359,
+      "sharpe": -0.074,
+      "without_best": -156,
+      "annual": {
+        "2023": -105,
+        "2024": 120,
+        "2025": -69
+      },
+      "missing_marks": 0,
+      "missed_entries": 0,
+      "loss_stop": false
+    },
+    {
+      "minutes": 60,
+      "spread": 10,
+      "net": -139,
+      "closed": 152,
+      "fees": 347,
+      "drawdown": 384,
+      "sharpe": -0.193,
+      "without_best": -241,
+      "annual": {
+        "2023": -148,
+        "2024": 81,
+        "2025": -72
+      },
+      "missing_marks": 0,
+      "missed_entries": 0,
+      "loss_stop": false
+    }
+  ],
+  "recent": [
+    {
+      "minutes": 60,
+      "spread": 5,
+      "net": -351,
+      "closed": 64,
+      "fees": 147,
+      "drawdown": 383,
+      "sharpe": -1.228,
+      "without_best": -475,
+      "annual": {
+        "2025": -33,
+        "2026": -318
+      },
+      "missing_marks": 5,
+      "missed_entries": 0,
+      "loss_stop": false
+    },
+    {
+      "minutes": 5,
+      "spread": 5,
+      "net": -221,
+      "closed": 70,
+      "fees": 161,
+      "drawdown": 267,
+      "sharpe": -0.89,
+      "without_best": -312,
+      "annual": {
+        "2025": -24,
+        "2026": -197
+      },
+      "missing_marks": 25,
+      "missed_entries": 0,
+      "loss_stop": false
+    },
+    {
+      "minutes": 1,
+      "spread": 5,
+      "net": -206,
+      "closed": 75,
+      "fees": 172,
+      "drawdown": 311,
+      "sharpe": -0.827,
+      "without_best": -298,
+      "annual": {
+        "2025": -21,
+        "2026": -185
+      },
+      "missing_marks": 129,
+      "missed_entries": 0,
+      "loss_stop": false
+    },
+    {
+      "minutes": 60,
+      "spread": 10,
+      "net": -424,
+      "closed": 62,
+      "fees": 139,
+      "drawdown": 452,
+      "sharpe": -1.499,
+      "without_best": -547,
+      "annual": {
+        "2025": -35,
+        "2026": -389
+      },
+      "missing_marks": 5,
+      "missed_entries": 0,
+      "loss_stop": false
+    },
+    {
+      "minutes": 5,
+      "spread": 10,
+      "net": -303,
+      "closed": 68,
+      "fees": 153,
+      "drawdown": 317,
+      "sharpe": -1.234,
+      "without_best": -394,
+      "annual": {
+        "2025": -24,
+        "2026": -279
+      },
+      "missing_marks": 25,
+      "missed_entries": 0,
+      "loss_stop": false
+    },
+    {
+      "minutes": 1,
+      "spread": 10,
+      "net": -246,
+      "closed": 72,
+      "fees": 161,
+      "drawdown": 327,
+      "sharpe": -0.991,
+      "without_best": -337,
+      "annual": {
+        "2025": -21,
+        "2026": -225
+      },
+      "missing_marks": 129,
+      "missed_entries": 0,
+      "loss_stop": false
+    }
+  ],
+  "screen": {
+    "2024": {
+      "training": {
+        "minutes": 60,
+        "spread": 10,
+        "net": -148,
+        "closed": 65,
+        "fees": 152,
+        "drawdown": 384,
+        "sharpe": -0.538,
+        "without_best": -250,
+        "annual": {
+          "2023": -148
+        },
+        "missing_marks": 0,
+        "missed_entries": 0,
+        "loss_stop": false
+      },
+      "eligible": false
+    },
+    "2025": {
+      "training": {
+        "minutes": 60,
+        "spread": 10,
+        "net": -67,
+        "closed": 143,
+        "fees": 329,
+        "drawdown": 384,
+        "sharpe": -0.114,
+        "without_best": -169,
+        "annual": {
+          "2023": -148,
+          "2024": 81
+        },
+        "missing_marks": 0,
+        "missed_entries": 0,
+        "loss_stop": false
+      },
+      "eligible": false
+    },
+    "recent": {
+      "training": {
+        "minutes": 60,
+        "spread": 10,
+        "net": -139,
+        "closed": 152,
+        "fees": 347,
+        "drawdown": 384,
+        "sharpe": -0.193,
+        "without_best": -241,
+        "annual": {
+          "2023": -148,
+          "2024": 81,
+          "2025": -72
+        },
+        "missing_marks": 0,
+        "missed_entries": 0,
+        "loss_stop": false
+      },
+      "eligible": false
+    }
+  },
+  "walk_forward": {
+    "earlier": {
+      "minutes": 60,
+      "spread": 5,
+      "net": 0,
+      "closed": 0,
+      "fees": 0,
+      "drawdown": 0,
+      "sharpe": null,
+      "without_best": 0,
+      "annual": {},
+      "missing_marks": 0,
+      "missed_entries": 0,
+      "loss_stop": false
+    },
+    "recent": {
+      "minutes": 60,
+      "spread": 5,
+      "net": 0,
+      "closed": 0,
+      "fees": 0,
+      "drawdown": 0,
+      "sharpe": null,
+      "without_best": 0,
+      "annual": {},
+      "missing_marks": 0,
+      "missed_entries": 0,
+      "loss_stop": false
+    }
+  }
+}
