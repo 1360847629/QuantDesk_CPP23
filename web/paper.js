@@ -16,13 +16,13 @@ async function experiments(){
 function paper(){
  const key='qd.paper.v1.'+(streaming?'stream':'snapshot'),symbols=['BTC','ETH']
  let saved=localStorage.getItem(key),engine=new Paper(crypto.randomUUID(),JSON.parse(saved)),s=engine.s
- let socket,timer,closed=false,replace=null,last={},books={},paint=0
+ let privateView=true,socket,timer,closed=false,replace=null,last={},books={},paint=0
  const minutes={BTC:[],ETH:[]}
  const usd=n=>'$'+fmt(n/100),units=n=>fmt(n/1e6,6)
  const dates=Object.keys(daily['BTC-USD']).filter(t=>daily['ETH-USD'][t]).sort((a,b)=>Number(a)-Number(b))
  const returns=dates.slice(1).map((t,i)=>symbols.map(k=>daily[k+'-USD'][t][1]/daily[k+'-USD'][dates[i]][1]-1))
  view.innerHTML='<div class="row"><h2>Demo paper account · USD</h2><div class="group">'+picker('mode','Market source',['Snapshot replay','Live feed'],streaming?'Live feed':'Snapshot replay')+
- '<button id="pause" class="down"></button><button id="save">Export journal ↓</button></div></div>'+
+ '<button id="pause" class="down"></button><button id="privacy">Show account details</button><button hidden id="save">Export journal ↓</button></div></div>'+
  '<p>Simulated orders stay in this browser profile. Anyone sharing it can see this demo history. · Separate accounts · Long only · 10 bp fee · $50k per asset · $2k daily stop · Orders process only while this tab is active.</p>'+
  '<div id="balances"></div><div class="grid"><article><h2>Watchlist · Coinbase USD</h2><div id="watch"></div><div class="row"><h2>Order ticket</h2>'+picker('pair','Product',symbols,coin)+'</div>'+
  '<form id="ticket" class="group">'+picker('side','Side',['Buy','Sell'],'Buy')+picker('type','Order type',['Market','Limit'],'Market')+
@@ -58,7 +58,9 @@ function paper(){
   $('#pause').textContent=s.halt?'Resume':'Halt & cancel all'
   $('#pause').disabled=!!s.loss
   $('#send').disabled=s.halt||!engine.books[coin]
-  $('#balances').innerHTML=cards([['Equity',usd(nav)],['Cash',usd(s.cash)],['Buying power',usd(engine.available())],['Today UTC',usd(day)],['Total P&L',usd(nav-1e7)]])
+  $('#save').hidden=privateView
+  $('#privacy').textContent=privateView?'Show account details':'Hide account details'
+  $('#balances').innerHTML=privateView?'<p>Balances, P&amp;L and trading history are hidden on this screen.</p>':cards([['Equity',usd(nav)],['Cash',usd(s.cash)],['Buying power',usd(engine.available())],['Today UTC',usd(day)],['Total P&L',usd(nav-1e7)]])
   $('#watch').innerHTML=table(['Pair','Bid','Ask','Source / UTC'],symbols.map(k=>{
    const book=engine.books[k],r=book?.rows[0]
    return [k,r?usd(r[0]):'—',r?usd(r[2]):'—',book?.source||'Offline · last marks']
@@ -68,16 +70,22 @@ function paper(){
   const exposure=symbols.map(k=>Math.round((s.positions[k]?.qty||0)*(s.marks[k]||0)/1e6))
   const losses=returns.map(r=>-r.reduce((a,x,i)=>a+x*exposure[i],0)).sort((a,b)=>b-a)
   const tail=losses.slice(0,Math.ceil(losses.length*.05))
+  $('#open').innerHTML='<h2>Open orders</h2>'+table(['ID','Pair','Side','Remaining','Limit','Status','Actions'],engine.active().map(o=>[o.id.slice(0,8),o.symbol,o.buy?'Buy':'Sell',units(o.left),usd(o.limit),o.status,'<button data-edit="'+s.orders.indexOf(o)+'">Edit</button> <button data-cancel="'+s.orders.indexOf(o)+'">Cancel</button>']))
+  for(const id of ['#history','#risk']){
+   $(id).hidden=privateView
+   if(privateView)$(id).replaceChildren()
+  }
+  if(privateView)return
   $('#risk').innerHTML='<div class="row"><h2>Positions & risk</h2><b class="down">'+(s.loss?'Daily stop reached':s.halt?'Suspended':day<=-150000?'Approaching daily loss limit':Math.max(...exposure)>=4500000?'Position near or above cap':'')+'</b></div>'+
    table(['Asset','Units','Mark','Exposure','% NAV','Realized','Unrealized','P&L contribution'],symbols.map((k,i)=>{
     const p=s.positions[k]||{qty:0,basis:0,realized:0},u=exposure[i]-p.basis
     return [k,units(p.qty),usd(s.marks[k]),usd(exposure[i]),fmt(100*exposure[i]/nav)+'%',usd(p.realized),usd(u),usd(u+p.realized)]
    }))+cards([['Gross = net',usd(gross)],['Crypto / NAV',fmt(gross/nav*100)+'%'],['95% VaR',usd(tail.at(-1))],['95% CVaR',usd(tail.reduce((a,x)=>a+x,0)/tail.length)],['Both −20%',usd(-gross*.2)],['BTC −10%, ETH −25%',usd(-exposure[0]*.1-exposure[1]*.25)]])+
    '<p>One-day historical loss · '+losses.length+' aligned returns · current quantities · stress values show hypothetical P&L</p>'
-  $('#open').innerHTML='<h2>Open orders</h2>'+table(['ID','Pair','Side','Remaining','Limit','Status','Actions'],engine.active().map(o=>[o.id.slice(0,8),o.symbol,o.buy?'Buy':'Sell',units(o.left),usd(o.limit),o.status,'<button data-edit="'+s.orders.indexOf(o)+'">Edit</button> <button data-cancel="'+s.orders.indexOf(o)+'">Cancel</button>']))
   $('#history').innerHTML='<h2>Activity · last 40 events</h2>'+table(['UTC','ID','Event','Pair','Units','Price','Cash'],s.events.slice(-40).reverse().map(e=>[new Date(e.at).toISOString(),e.id?.slice(0,8)||'—',e.kind,e.symbol||'—',units(e.q??e.qty??e.remaining),e.price||e.limit?usd(e.price||e.limit):'—',usd(e.cash)]))
  }
  function clearEdit(){replace=null;$('#clear').hidden=true;$('#send').textContent='Submit paper order'}
+ $('#privacy').onclick=()=>{privateView=!privateView;render()}
  $('#clear').onclick=clearEdit
  $('#mode').onchange=e=>{streaming=e.target.selectedIndex===1;openTab('Trading')}
  $('#pair').onchange=e=>{coin=e.target.value;clearEdit();render()}
@@ -101,6 +109,7 @@ function paper(){
   $('#notice').textContent=result;clearEdit();commit();render()
  }
  $('#save').onclick=()=>{
+  if(privateView)return
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([saved],{type:'application/json'}));a.download='journal.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
