@@ -50,7 +50,7 @@ class Policy:
         return bid<=.9*p["entry"] or t>=p["target"] or p["entered"]==0
 
 
-def simulate(data,events,rule,spread=5,step=HOUR,cut=None,begin=None):
+def simulate(data,events,rule,spread=5,step=HOUR,cut=None,begin=None,*,policy=Policy):
     start,end,minutes,hours = data
     if step not in (HOUR,60) or spread not in (5,10):
         raise ValueError("Invalid grid or spread")
@@ -94,7 +94,7 @@ def simulate(data,events,rule,spread=5,step=HOUR,cut=None,begin=None):
                 missing += 1
                 continue
             frame = (strategy if stamp==fill else None,px*(1-spread/20000),px*(1+spread/20000))
-            engine.tick(state,stamp,{k:frame},record,Policy)
+            engine.tick(state,stamp,{k:frame},record,policy)
             value = engine.equity(state)
             marks[(stamp-1)//DAY] = value
             peak = max(peak,value)
