@@ -1,0 +1,646 @@
+{
+  "original": {
+    "alone": {
+      "2018_5": {
+        "net": 3540,
+        "drawdown": 873,
+        "sharpe": 0.868,
+        "trades": 39
+      },
+      "2018_15": {
+        "net": 3492,
+        "drawdown": 873,
+        "sharpe": 0.857,
+        "trades": 39
+      },
+      "2024_5": {
+        "net": 419,
+        "drawdown": 425,
+        "sharpe": 0.446,
+        "trades": 15
+      },
+      "2024_15": {
+        "net": 401,
+        "drawdown": 434,
+        "sharpe": 0.428,
+        "trades": 15
+      }
+    },
+    "portfolio": {
+      "2018_5": {
+        "net": 4478,
+        "drawdown": 1094,
+        "sharpe": 0.865,
+        "trades": 144
+      },
+      "2018_15": {
+        "net": 4327,
+        "drawdown": 1095,
+        "sharpe": 0.836,
+        "trades": 144
+      },
+      "2024_5": {
+        "net": 815,
+        "drawdown": 575,
+        "sharpe": 0.587,
+        "trades": 53
+      },
+      "2024_15": {
+        "net": 759,
+        "drawdown": 579,
+        "sharpe": 0.546,
+        "trades": 53
+      }
+    },
+    "excluding": {
+      "AAPL": {
+        "net": 4022,
+        "drawdown": 1233,
+        "sharpe": 0.89,
+        "trades": 35
+      },
+      "NVDA": {
+        "net": 2333,
+        "drawdown": 873,
+        "sharpe": 0.594,
+        "trades": 37
+      },
+      "MSFT": {
+        "net": 3628,
+        "drawdown": 873,
+        "sharpe": 0.886,
+        "trades": 39
+      },
+      "TSLA": {
+        "net": 1900,
+        "drawdown": 644,
+        "sharpe": 0.714,
+        "trades": 39
+      },
+      "AMZN": {
+        "net": 3573,
+        "drawdown": 873,
+        "sharpe": 0.868,
+        "trades": 39
+      },
+      "AMD": {
+        "net": 3167,
+        "drawdown": 873,
+        "sharpe": 0.827,
+        "trades": 42
+      }
+    }
+  },
+  "scaled": {
+    "alone": {
+      "2018_5": {
+        "net": 3072,
+        "drawdown": 734,
+        "sharpe": 0.879,
+        "trades": 41
+      },
+      "2018_15": {
+        "net": 3024,
+        "drawdown": 734,
+        "sharpe": 0.866,
+        "trades": 41
+      },
+      "2024_5": {
+        "net": 553,
+        "drawdown": 316,
+        "sharpe": 0.691,
+        "trades": 17
+      },
+      "2024_15": {
+        "net": 533,
+        "drawdown": 317,
+        "sharpe": 0.666,
+        "trades": 17
+      }
+    },
+    "portfolio": {
+      "2018_5": {
+        "net": 3893,
+        "drawdown": 920,
+        "sharpe": 0.846,
+        "trades": 147
+      },
+      "2018_15": {
+        "net": 3742,
+        "drawdown": 924,
+        "sharpe": 0.813,
+        "trades": 147
+      },
+      "2024_5": {
+        "net": 896,
+        "drawdown": 572,
+        "sharpe": 0.715,
+        "trades": 55
+      },
+      "2024_15": {
+        "net": 841,
+        "drawdown": 575,
+        "sharpe": 0.67,
+        "trades": 55
+      }
+    },
+    "excluding": {
+      "AAPL": {
+        "net": 3257,
+        "drawdown": 734,
+        "sharpe": 0.905,
+        "trades": 39
+      },
+      "NVDA": {
+        "net": 2016,
+        "drawdown": 734,
+        "sharpe": 0.602,
+        "trades": 39
+      },
+      "MSFT": {
+        "net": 3050,
+        "drawdown": 741,
+        "sharpe": 0.858,
+        "trades": 41
+      },
+      "TSLA": {
+        "net": 2194,
+        "drawdown": 644,
+        "sharpe": 0.887,
+        "trades": 41
+      },
+      "AMZN": {
+        "net": 3037,
+        "drawdown": 734,
+        "sharpe": 0.868,
+        "trades": 44
+      },
+      "AMD": {
+        "net": 3331,
+        "drawdown": 734,
+        "sharpe": 0.98,
+        "trades": 39
+      }
+    }
+  },
+  "partial": {
+    "alone": {
+      "2018_5": {
+        "net": 2889,
+        "drawdown": 734,
+        "sharpe": 0.808,
+        "trades": 45
+      },
+      "2018_15": {
+        "net": 2838,
+        "drawdown": 736,
+        "sharpe": 0.795,
+        "trades": 45
+      },
+      "2024_5": {
+        "net": 481,
+        "drawdown": 316,
+        "sharpe": 0.553,
+        "trades": 17
+      },
+      "2024_15": {
+        "net": 462,
+        "drawdown": 318,
+        "sharpe": 0.532,
+        "trades": 17
+      }
+    },
+    "portfolio": {
+      "2018_5": {
+        "net": 3767,
+        "drawdown": 920,
+        "sharpe": 0.8,
+        "trades": 151
+      },
+      "2018_15": {
+        "net": 3610,
+        "drawdown": 924,
+        "sharpe": 0.767,
+        "trades": 151
+      },
+      "2024_5": {
+        "net": 868,
+        "drawdown": 572,
+        "sharpe": 0.653,
+        "trades": 55
+      },
+      "2024_15": {
+        "net": 811,
+        "drawdown": 577,
+        "sharpe": 0.609,
+        "trades": 55
+      }
+    },
+    "excluding": {
+      "AAPL": {
+        "net": 3196,
+        "drawdown": 734,
+        "sharpe": 0.882,
+        "trades": 40
+      },
+      "NVDA": {
+        "net": 1851,
+        "drawdown": 778,
+        "sharpe": 0.54,
+        "trades": 41
+      },
+      "MSFT": {
+        "net": 2837,
+        "drawdown": 736,
+        "sharpe": 0.785,
+        "trades": 45
+      },
+      "TSLA": {
+        "net": 2013,
+        "drawdown": 654,
+        "sharpe": 0.783,
+        "trades": 45
+      },
+      "AMZN": {
+        "net": 2854,
+        "drawdown": 734,
+        "sharpe": 0.797,
+        "trades": 48
+      },
+      "AMD": {
+        "net": 3113,
+        "drawdown": 873,
+        "sharpe": 0.838,
+        "trades": 42
+      }
+    }
+  },
+  "downside": {
+    "alone": {
+      "2018_5": {
+        "net": 2340,
+        "drawdown": 722,
+        "sharpe": 0.797,
+        "trades": 46
+      },
+      "2018_15": {
+        "net": 2287,
+        "drawdown": 725,
+        "sharpe": 0.78,
+        "trades": 46
+      },
+      "2024_5": {
+        "net": 531,
+        "drawdown": 316,
+        "sharpe": 0.665,
+        "trades": 16
+      },
+      "2024_15": {
+        "net": 513,
+        "drawdown": 317,
+        "sharpe": 0.642,
+        "trades": 16
+      }
+    },
+    "portfolio": {
+      "2018_5": {
+        "net": 3280,
+        "drawdown": 920,
+        "sharpe": 0.779,
+        "trades": 155
+      },
+      "2018_15": {
+        "net": 3119,
+        "drawdown": 942,
+        "sharpe": 0.741,
+        "trades": 155
+      },
+      "2024_5": {
+        "net": 910,
+        "drawdown": 572,
+        "sharpe": 0.722,
+        "trades": 54
+      },
+      "2024_15": {
+        "net": 857,
+        "drawdown": 575,
+        "sharpe": 0.68,
+        "trades": 54
+      }
+    },
+    "excluding": {
+      "AAPL": {
+        "net": 2471,
+        "drawdown": 642,
+        "sharpe": 0.814,
+        "trades": 41
+      },
+      "NVDA": {
+        "net": 1681,
+        "drawdown": 722,
+        "sharpe": 0.583,
+        "trades": 47
+      },
+      "MSFT": {
+        "net": 2695,
+        "drawdown": 722,
+        "sharpe": 0.842,
+        "trades": 43
+      },
+      "TSLA": {
+        "net": 1879,
+        "drawdown": 644,
+        "sharpe": 0.835,
+        "trades": 42
+      },
+      "AMZN": {
+        "net": 2305,
+        "drawdown": 722,
+        "sharpe": 0.784,
+        "trades": 49
+      },
+      "AMD": {
+        "net": 2745,
+        "drawdown": 734,
+        "sharpe": 0.837,
+        "trades": 42
+      }
+    }
+  },
+  "trend_scaled": {
+    "alone": {
+      "2018_5": {
+        "net": 3134,
+        "drawdown": 734,
+        "sharpe": 0.919,
+        "trades": 38
+      },
+      "2018_15": {
+        "net": 3089,
+        "drawdown": 734,
+        "sharpe": 0.907,
+        "trades": 38
+      },
+      "2024_5": {
+        "net": 553,
+        "drawdown": 316,
+        "sharpe": 0.691,
+        "trades": 17
+      },
+      "2024_15": {
+        "net": 533,
+        "drawdown": 317,
+        "sharpe": 0.666,
+        "trades": 17
+      }
+    },
+    "portfolio": {
+      "2018_5": {
+        "net": 3980,
+        "drawdown": 920,
+        "sharpe": 0.88,
+        "trades": 144
+      },
+      "2018_15": {
+        "net": 3831,
+        "drawdown": 924,
+        "sharpe": 0.847,
+        "trades": 144
+      },
+      "2024_5": {
+        "net": 896,
+        "drawdown": 572,
+        "sharpe": 0.715,
+        "trades": 55
+      },
+      "2024_15": {
+        "net": 841,
+        "drawdown": 575,
+        "sharpe": 0.67,
+        "trades": 55
+      }
+    },
+    "excluding": {
+      "AAPL": {
+        "net": 3188,
+        "drawdown": 734,
+        "sharpe": 0.91,
+        "trades": 36
+      },
+      "NVDA": {
+        "net": 2287,
+        "drawdown": 734,
+        "sharpe": 0.692,
+        "trades": 36
+      },
+      "MSFT": {
+        "net": 3112,
+        "drawdown": 734,
+        "sharpe": 0.896,
+        "trades": 38
+      },
+      "TSLA": {
+        "net": 2263,
+        "drawdown": 644,
+        "sharpe": 0.967,
+        "trades": 37
+      },
+      "AMZN": {
+        "net": 3099,
+        "drawdown": 734,
+        "sharpe": 0.907,
+        "trades": 41
+      },
+      "AMD": {
+        "net": 3345,
+        "drawdown": 734,
+        "sharpe": 1.009,
+        "trades": 38
+      }
+    }
+  },
+  "hold": {
+    "alone": {
+      "2018_5": {
+        "net": 3186,
+        "drawdown": 734,
+        "sharpe": 0.909,
+        "trades": 38
+      },
+      "2018_15": {
+        "net": 3140,
+        "drawdown": 734,
+        "sharpe": 0.897,
+        "trades": 38
+      },
+      "2024_5": {
+        "net": 543,
+        "drawdown": 316,
+        "sharpe": 0.672,
+        "trades": 16
+      },
+      "2024_15": {
+        "net": 524,
+        "drawdown": 317,
+        "sharpe": 0.648,
+        "trades": 16
+      }
+    },
+    "portfolio": {
+      "2018_5": {
+        "net": 4067,
+        "drawdown": 920,
+        "sharpe": 0.879,
+        "trades": 144
+      },
+      "2018_15": {
+        "net": 3917,
+        "drawdown": 924,
+        "sharpe": 0.847,
+        "trades": 144
+      },
+      "2024_5": {
+        "net": 942,
+        "drawdown": 572,
+        "sharpe": 0.74,
+        "trades": 54
+      },
+      "2024_15": {
+        "net": 887,
+        "drawdown": 575,
+        "sharpe": 0.695,
+        "trades": 54
+      }
+    },
+    "excluding": {
+      "AAPL": {
+        "net": 3289,
+        "drawdown": 734,
+        "sharpe": 0.917,
+        "trades": 36
+      },
+      "NVDA": {
+        "net": 1967,
+        "drawdown": 734,
+        "sharpe": 0.586,
+        "trades": 39
+      },
+      "MSFT": {
+        "net": 3152,
+        "drawdown": 734,
+        "sharpe": 0.883,
+        "trades": 37
+      },
+      "TSLA": {
+        "net": 2301,
+        "drawdown": 644,
+        "sharpe": 0.919,
+        "trades": 35
+      },
+      "AMZN": {
+        "net": 3151,
+        "drawdown": 734,
+        "sharpe": 0.898,
+        "trades": 41
+      },
+      "AMD": {
+        "net": 2968,
+        "drawdown": 734,
+        "sharpe": 0.924,
+        "trades": 37
+      }
+    }
+  },
+  "trend_hold": {
+    "alone": {
+      "2018_5": {
+        "net": 3194,
+        "drawdown": 734,
+        "sharpe": 0.935,
+        "trades": 36
+      },
+      "2018_15": {
+        "net": 3150,
+        "drawdown": 734,
+        "sharpe": 0.923,
+        "trades": 36
+      },
+      "2024_5": {
+        "net": 543,
+        "drawdown": 316,
+        "sharpe": 0.672,
+        "trades": 16
+      },
+      "2024_15": {
+        "net": 524,
+        "drawdown": 317,
+        "sharpe": 0.648,
+        "trades": 16
+      }
+    },
+    "portfolio": {
+      "2018_5": {
+        "net": 4096,
+        "drawdown": 920,
+        "sharpe": 0.901,
+        "trades": 142
+      },
+      "2018_15": {
+        "net": 3947,
+        "drawdown": 924,
+        "sharpe": 0.869,
+        "trades": 142
+      },
+      "2024_5": {
+        "net": 942,
+        "drawdown": 572,
+        "sharpe": 0.74,
+        "trades": 54
+      },
+      "2024_15": {
+        "net": 887,
+        "drawdown": 575,
+        "sharpe": 0.695,
+        "trades": 54
+      }
+    },
+    "excluding": {
+      "AAPL": {
+        "net": 3297,
+        "drawdown": 734,
+        "sharpe": 0.941,
+        "trades": 34
+      },
+      "NVDA": {
+        "net": 2238,
+        "drawdown": 734,
+        "sharpe": 0.676,
+        "trades": 36
+      },
+      "MSFT": {
+        "net": 3160,
+        "drawdown": 734,
+        "sharpe": 0.907,
+        "trades": 35
+      },
+      "TSLA": {
+        "net": 2316,
+        "drawdown": 644,
+        "sharpe": 0.978,
+        "trades": 32
+      },
+      "AMZN": {
+        "net": 3159,
+        "drawdown": 734,
+        "sharpe": 0.923,
+        "trades": 39
+      },
+      "AMD": {
+        "net": 2982,
+        "drawdown": 734,
+        "sharpe": 0.956,
+        "trades": 36
+      }
+    }
+  }
+}
