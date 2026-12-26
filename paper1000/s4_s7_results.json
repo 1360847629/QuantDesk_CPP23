@@ -1,0 +1,330 @@
+{
+  "S4_original": {
+    "2018_5": {
+      "net": 3540,
+      "drawdown": 873,
+      "sharpe": 0.868,
+      "trades": 39
+    },
+    "2018_15": {
+      "net": 3492,
+      "drawdown": 873,
+      "sharpe": 0.857,
+      "trades": 39
+    },
+    "2024_5": {
+      "net": 419,
+      "drawdown": 425,
+      "sharpe": 0.446,
+      "trades": 15
+    },
+    "2024_15": {
+      "net": 401,
+      "drawdown": 434,
+      "sharpe": 0.428,
+      "trades": 15
+    },
+    "excluding": {
+      "AAPL": 4022,
+      "NVDA": 2333,
+      "MSFT": 3628,
+      "TSLA": 1900,
+      "AMZN": 3573,
+      "AMD": 3167
+    }
+  },
+  "S4_rotation": {
+    "2018_5": {
+      "net": 5947,
+      "drawdown": 2514,
+      "sharpe": 0.687,
+      "trades": 33
+    },
+    "2018_15": {
+      "net": 5903,
+      "drawdown": 2511,
+      "sharpe": 0.683,
+      "trades": 33
+    },
+    "2024_5": {
+      "net": 177,
+      "drawdown": 360,
+      "sharpe": 0.195,
+      "trades": 15
+    },
+    "2024_15": {
+      "net": 162,
+      "drawdown": 366,
+      "sharpe": 0.179,
+      "trades": 15
+    }
+  },
+  "S4_scaled": {
+    "2018_5": {
+      "net": 3072,
+      "drawdown": 734,
+      "sharpe": 0.879,
+      "trades": 41
+    },
+    "2018_15": {
+      "net": 3024,
+      "drawdown": 734,
+      "sharpe": 0.866,
+      "trades": 41
+    },
+    "2024_5": {
+      "net": 553,
+      "drawdown": 316,
+      "sharpe": 0.691,
+      "trades": 17
+    },
+    "2024_15": {
+      "net": 533,
+      "drawdown": 317,
+      "sharpe": 0.666,
+      "trades": 17
+    },
+    "excluding": {
+      "AAPL": 3257,
+      "NVDA": 2016,
+      "MSFT": 3050,
+      "TSLA": 2194,
+      "AMZN": 3037,
+      "AMD": 3331
+    }
+  },
+  "S4_trend": {
+    "2018_5": {
+      "net": 3528,
+      "drawdown": 873,
+      "sharpe": 0.883,
+      "trades": 37
+    },
+    "2018_15": {
+      "net": 3481,
+      "drawdown": 873,
+      "sharpe": 0.873,
+      "trades": 37
+    },
+    "2024_5": {
+      "net": 419,
+      "drawdown": 425,
+      "sharpe": 0.446,
+      "trades": 15
+    },
+    "2024_15": {
+      "net": 401,
+      "drawdown": 434,
+      "sharpe": 0.428,
+      "trades": 15
+    },
+    "excluding": {
+      "AAPL": 3634,
+      "NVDA": 2618,
+      "MSFT": 3616,
+      "TSLA": 1915,
+      "AMZN": 3561,
+      "AMD": 3212
+    }
+  },
+  "S7_original": {
+    "2018_5": {
+      "net": 528,
+      "drawdown": 194,
+      "sharpe": 0.603,
+      "trades": 32
+    },
+    "2018_15": {
+      "net": 495,
+      "drawdown": 196,
+      "sharpe": 0.568,
+      "trades": 32
+    },
+    "2024_5": {
+      "net": 324,
+      "drawdown": 131,
+      "sharpe": 0.994,
+      "trades": 11
+    },
+    "2024_15": {
+      "net": 313,
+      "drawdown": 130,
+      "sharpe": 0.964,
+      "trades": 11
+    },
+    "excluding": {
+      "QUAL": 464,
+      "VLUE": 377,
+      "MTUM": 425,
+      "USMV": 627
+    }
+  },
+  "S7_rotation": {
+    "2018_5": {
+      "net": 576,
+      "drawdown": 192,
+      "sharpe": 0.661,
+      "trades": 23
+    },
+    "2018_15": {
+      "net": 552,
+      "drawdown": 194,
+      "sharpe": 0.633,
+      "trades": 23
+    },
+    "2024_5": {
+      "net": 366,
+      "drawdown": 131,
+      "sharpe": 1.158,
+      "trades": 7
+    },
+    "2024_15": {
+      "net": 359,
+      "drawdown": 130,
+      "sharpe": 1.137,
+      "trades": 7
+    }
+  },
+  "S7_skip": {
+    "2018_5": {
+      "net": 519,
+      "drawdown": 175,
+      "sharpe": 0.595,
+      "trades": 25
+    },
+    "2018_15": {
+      "net": 492,
+      "drawdown": 175,
+      "sharpe": 0.567,
+      "trades": 25
+    },
+    "2024_5": {
+      "net": 275,
+      "drawdown": 129,
+      "sharpe": 0.838,
+      "trades": 8
+    },
+    "2024_15": {
+      "net": 266,
+      "drawdown": 129,
+      "sharpe": 0.817,
+      "trades": 8
+    },
+    "excluding": {
+      "QUAL": 421,
+      "VLUE": 403,
+      "MTUM": 533,
+      "USMV": 615
+    }
+  },
+  "S7_trend": {
+    "2018_5": {
+      "net": 579,
+      "drawdown": 135,
+      "sharpe": 0.73,
+      "trades": 30
+    },
+    "2018_15": {
+      "net": 547,
+      "drawdown": 144,
+      "sharpe": 0.692,
+      "trades": 30
+    },
+    "2024_5": {
+      "net": 324,
+      "drawdown": 131,
+      "sharpe": 0.994,
+      "trades": 11
+    },
+    "2024_15": {
+      "net": 313,
+      "drawdown": 130,
+      "sharpe": 0.964,
+      "trades": 11
+    },
+    "excluding": {
+      "QUAL": 547,
+      "VLUE": 428,
+      "MTUM": 523,
+      "USMV": 614
+    }
+  },
+  "portfolio_original_original": {
+    "2018_5": {
+      "net": 4430,
+      "drawdown": 1179,
+      "sharpe": 0.841,
+      "trades": 146
+    },
+    "2018_15": {
+      "net": 4278,
+      "drawdown": 1181,
+      "sharpe": 0.813,
+      "trades": 146
+    },
+    "2024_5": {
+      "net": 815,
+      "drawdown": 575,
+      "sharpe": 0.587,
+      "trades": 53
+    },
+    "2024_15": {
+      "net": 759,
+      "drawdown": 579,
+      "sharpe": 0.546,
+      "trades": 53
+    }
+  },
+  "portfolio_scaled_trend": {
+    "2018_5": {
+      "net": 3893,
+      "drawdown": 920,
+      "sharpe": 0.846,
+      "trades": 147
+    },
+    "2018_15": {
+      "net": 3742,
+      "drawdown": 924,
+      "sharpe": 0.813,
+      "trades": 147
+    },
+    "2024_5": {
+      "net": 896,
+      "drawdown": 572,
+      "sharpe": 0.715,
+      "trades": 55
+    },
+    "2024_15": {
+      "net": 841,
+      "drawdown": 575,
+      "sharpe": 0.67,
+      "trades": 55
+    }
+  },
+  "portfolio_scaled_rotation": {
+    "2018_5": {
+      "net": 3811,
+      "drawdown": 970,
+      "sharpe": 0.814,
+      "trades": 140
+    },
+    "2018_15": {
+      "net": 3669,
+      "drawdown": 1001,
+      "sharpe": 0.784,
+      "trades": 140
+    },
+    "2024_5": {
+      "net": 947,
+      "drawdown": 525,
+      "sharpe": 0.766,
+      "trades": 51
+    },
+    "2024_15": {
+      "net": 896,
+      "drawdown": 528,
+      "sharpe": 0.723,
+      "trades": 51
+    }
+  }
+}
