@@ -5,6 +5,7 @@ from pathlib import Path
 import threading
 import shadow399
 import shadow3911
+import monthly_s4
 
 import runtime39
 
@@ -17,10 +18,9 @@ def run():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         threading.Thread(target=shadow399.run, args=(directory,), daemon=True).start()
         threading.Thread(target=shadow3911.run, args=(directory,), daemon=True).start()
+        threading.Thread(target=monthly_s4.run, args=(directory,), daemon=True).start()
         runtime39.run(directory)
 
 
 if __name__ == "__main__":
     run()
-
-
