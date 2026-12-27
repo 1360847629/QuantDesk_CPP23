@@ -1,19 +1,63 @@
 ﻿'use strict';
 const $=id=>document.getElementById(id);
-let csv=null,result=null,view='equity',fileVersion=0;
+let csv=null,result=null,view='equity',fileVersion=0,datasetMode='synthetic',loadingMarket=false;
+const hosted=location.hostname.endsWith('github.io');
 const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
 function dirty(){if(result)$('status').textContent='Setup changed — run again to update results';}
 for(const id of ['fast','slow','capital','fee','slippage','periods'])$(id).addEventListener('input',dirty);
-$('file').addEventListener('change',async e=>{const version=++fileVersion,file=e.target.files[0];if(!file)return;if(file.size>24*1024*1024){$('error').textContent='Browser upload limit: 24 MiB. Use the C++ CLI for larger files.';e.target.value='';return;}try{const content=await file.text();if(version!==fileVersion)return;csv=content;$('dataset').textContent=file.name;$('source-note').textContent='Uploaded dataset · verify frequency and price adjustments.';$('error').textContent='';dirty();}catch{$('error').textContent='Could not read this file.';}});
-$('reset').onclick=()=>{++fileVersion;csv=null;$('file').value='';$('dataset').textContent='Synthetic demo';$('source-note').textContent='2,500 generated minute observations. Not market history.';dirty();};
+$('file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;if(file.size>24*1024*1024){$('error').textContent='Browser upload limit: 24 MiB. Use the C++ CLI for larger files.';e.target.value='';return;}const version=++fileVersion;try{const content=await file.text();if(version!==fileVersion)return;loadingMarket=false;$('run').disabled=false;$('run').textContent='Run backtest';csv=content;datasetMode='upload';$('reset').textContent=hosted?'Use recent market data':'Use synthetic demo';$('dataset').textContent=file.name;$('source-note').textContent='Uploaded dataset · verify frequency and price adjustments.';$('error').textContent='';dirty();}catch{if(version!==fileVersion)return;if(loadingMarket){loadingMarket=false;datasetMode='unavailable';$('dataset').textContent='Market history unavailable';$('run').disabled=false;}$('error').textContent='Could not read this file.';}});
+function useSynthetic(){
+ ++fileVersion;loadingMarket=false;csv=null;datasetMode='synthetic';$('file').value='';
+ $('dataset').textContent='Synthetic demo';$('source-note').textContent='Bundled generated minute observations. Not market history.';
+ $('periods').value=$('asset').value==='crypto'?525600:98280;
+ $('reset').textContent=hosted?'Use recent market data':'Use synthetic demo';$('error').textContent='';
+ $('run').disabled=false;dirty();
+}
+function historicalRows(feed,asset){
+ let rows;
+ if(asset==='crypto'){
+  rows=Object.entries(feed.bars['BTC-USD']).map(([stamp,prices])=>{
+   const n=Number(stamp);if(!Number.isSafeInteger(n)||n%86400!==0)throw Error('Invalid UTC candle date');
+   return [new Date(n*1000).toISOString().slice(0,10),prices[1]];
+  }).sort((a,b)=>a[0].localeCompare(b[0]));
+ }else{
+  const index=feed.sample.symbols.indexOf('SPY');if(index<0)throw Error('SPY history missing');
+  rows=feed.sample.rows.map(row=>[row[0],row[index+1]]);
+ }
+ if(rows.length<81||rows.some(([date,price],i)=>!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||typeof price!=='number'||!Number.isFinite(price)||price<=0||(i>0&&date<=rows[i-1][0])||(asset==='crypto'&&i>0&&Date.parse(date)-Date.parse(rows[i-1][0])!==86400000)))throw Error('Market history invalid or incomplete');
+ return rows;
+}
+async function useMarket(){
+ const version=++fileVersion,asset=$('asset').value;loadingMarket=true;csv=null;datasetMode='market';$('file').value='';
+ $('status').textContent='Loading market data — prior results, if any, belong to the previous dataset';$('dataset').textContent='Loading dated market history…';$('source-note').textContent='Retrieving the latest published historical snapshot.';
+ $('reset').textContent='Use synthetic demo';$('error').textContent='';$('run').disabled=true;$('run').textContent='Loading data…';
+ try{
+  const response=await fetch(asset==='crypto'?'./api/model-data.json':'./feeds/desk.json',{cache:'no-store'});
+  if(!response.ok)throw Error('Published market history unavailable');
+  const rows=historicalRows(await response.json(),asset);
+  if(version!==fileVersion)return;
+  csv='date,close\n'+rows.map(row=>row.join(',')).join('\n')+'\n';
+  $('dataset').textContent=asset==='crypto'?'BTC-USD · daily closes':'SPY · daily adjusted closes';
+  $('periods').value=asset==='crypto'?365:252;
+  const end=rows.at(-1)[0],age=(Date.now()-Date.parse(end))/86400000;
+  $('source-note').textContent=(asset==='crypto'?'Coinbase · completed UTC daily candles':'Yahoo Finance · adjusted daily closes')+' · '+rows.length+' observations · '+rows[0][0]+' to '+end+(age>7?' · dated snapshot; refresh overdue.':' · latest published snapshot.');
+  loadingMarket=false;$('run').disabled=false;$('run').click();
+ }catch(e){
+  if(version!==fileVersion)return;
+  loadingMarket=false;datasetMode='unavailable';$('dataset').textContent='Market history unavailable';
+  $('source-note').textContent='No synthetic results substituted. Upload a CSV or select the synthetic demo.';
+  $('error').textContent=e.message;$('run').disabled=false;$('run').textContent='Run backtest';$('status').textContent='Market data unavailable — no new analysis';
+ }
+}
+$('reset').onclick=()=>{if(hosted&&datasetMode!=='market'&&datasetMode!=='unavailable')useMarket();else{useSynthetic();$('run').click();}};
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{for(const x of document.querySelectorAll('[data-tab]'))x.classList.toggle('active',x===b);$('research').hidden=b.dataset.tab!=='research';$('method').hidden=b.dataset.tab!=='method';$('options').hidden=b.dataset.tab!=='options';draw();};
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{view=b.dataset.view;for(const x of document.querySelectorAll('[data-view]'))x.classList.toggle('active',x===b);draw();};
 $('run').onclick=async()=>{
- $('error').textContent='';const args={asset:$('asset').value,strategy:$('strategy').value};for(const key of ['fast','slow','capital','fee','slippage','periods']){args[key]=Number($(key).value);if(!$(key).value||!Number.isFinite(args[key])){$('error').textContent='Enter finite values for all parameters.';return;}}
+ $('error').textContent='';if(loadingMarket||datasetMode==='unavailable'){ $('error').textContent='Load market history or explicitly select the synthetic demo.';return;}const args={asset:$('asset').value,strategy:$('strategy').value};for(const key of ['fast','slow','capital','fee','slippage','periods']){args[key]=Number($(key).value);if(!$(key).value||!Number.isFinite(args[key])){$('error').textContent='Enter finite values for all parameters.';return;}}
  if(!Number.isInteger(args.fast)||!Number.isInteger(args.slow)||args.fast<1||args.slow<=args.fast||args.slow>100000||args.capital<=0||args.periods<=0||args.fee<0||args.fee>1000||args.slippage<0||args.slippage>1000){$('error').textContent='Use integer windows: 1 ≤ fast < slow ≤ 100,000; positive capital and frequency; costs 0–1,000 bps.';return;}
- const setup={...args,dataset:$('dataset').textContent};if(csv!==null)args.csv=csv;
+ const runVersion=fileVersion,setup={...args,dataset:$('dataset').textContent};if(csv!==null)args.csv=csv;
  $('run').disabled=true;$('run').textContent='Analyzing…';$('status').textContent='C++ engine is processing observations';
- try{const response=await (location.hostname.endsWith('github.io') ? wasmFetch : fetch)('/api/backtest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});const data=await response.json();if(!response.ok)throw Error(data.error||'Analysis failed');result={...data,setup};render();$('status').textContent='Analysis complete · '+new Date().toLocaleTimeString();}catch(e){$('error').textContent=e.message;$('status').textContent='Analysis failed; previous results retained';}finally{$('run').disabled=false;$('run').textContent='Run backtest';}
+ try{const response=await (location.hostname.endsWith('github.io') ? wasmFetch : fetch)('/api/backtest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});const data=await response.json();if(runVersion!==fileVersion)return;if(!response.ok)throw Error(data.error||'Analysis failed');result={...data,setup};render();$('status').textContent='Analysis complete · '+new Date().toLocaleTimeString();}catch(e){if(runVersion!==fileVersion)return;$('error').textContent=e.message;$('status').textContent='Analysis failed; previous results retained';}finally{if(runVersion===fileVersion){$('run').disabled=false;$('run').textContent='Run backtest';}}
 };
 function render(){const r=result;
  document.querySelector('.engine').textContent = r.cpp_standard
@@ -35,10 +79,13 @@ function updateRule() {
 }
 $('strategy').onchange = updateRule;
 $('asset').onchange = () => {
- $('reset').click();
- $('periods').value = $('asset').value === 'crypto' ? 525600 : 98280;
- dirty();
+ if(hosted)useMarket();else useSynthetic();
 };
 updateRule();
-window.addEventListener('resize',draw);$('run').click();
+window.addEventListener('resize',draw);
+if(hosted){
+ document.querySelector('.intro .muted').childNodes.forEach(n=>{if(n.nodeType===3&&n.textContent.includes('Upload prices or run a synthetic example'))n.textContent=' · Backtest recent published daily market data, upload prices, or choose a synthetic demo. ';});
+ const hint=$('periods').nextElementSibling;if(hint)hint.textContent='Annualization defaults to 252 daily US sessions or 365 completed crypto days for historical data. Adjust for your uploaded dataset.';
+ useMarket();
+}else $('run').click();
 
